@@ -1,0 +1,10 @@
+{
+  "name": "vijar-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ویژار — ویرایش و مطالعه جزوه (MVP آفلاین-اول، استودیو داهپت)",
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8080 --bind 0.0.0.0"
+  }
+}

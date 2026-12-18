@@ -1,0 +1,32 @@
+/* ============================================================
+   pages/mahak.css — تب «محک» (اسکلت پله ۱: وضعیت واقعی داده‌ها)
+   کارت‌های محک و آمار مرور در پله مخصوص خودشان پر می‌شوند.
+   ============================================================ */
+
+.mahak-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+}
+
+.mahak-stat {
+  padding: var(--sp-3) var(--sp-2);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+.mahak-stat__value {
+  font-size: var(--fs-xl);
+  font-weight: 900;
+  color: var(--accent);
+  line-height: 1.3;
+}
+
+.mahak-stat__label {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}

@@ -1,0 +1,212 @@
+/* ============================================================
+   tokens.css — توکن‌های طراحی + ۴ تم
+   ۱) لاجوردی تیره  (پیش‌فرض)
+   ۲) لاجوردی روشن
+   ۳) کاغذ کتابخانه
+   ۴) کربن استودیو
+   ============================================================ */
+
+:root {
+  /* ---- چیدمان ---- */
+  --app-max: 480px;            /* سقف عرض ستون در دسکتاپ؛ موبایل ۳۶۰–۴۳۰ */
+  --header-h: 56px;
+  --tabbar-h: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* ---- مقیاس تایپوگرافی (فونت محلی EstedadUI) ---- */
+  --font-ui: 'EstedadUI', 'Segoe UI', Tahoma, sans-serif;
+  --font-brand: 'AvinyLogo', 'EstedadUI', sans-serif; /* فقط نام «ویژار» */
+  --fs-xs: 11.5px;
+  --fs-sm: 13px;
+  --fs-md: 14.5px;
+  --fs-lg: 17px;
+  --fs-xl: 21px;
+  --fs-2xl: 26px;
+
+  /* ---- شعاع‌ها ---- */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 26px;
+  --r-pill: 999px;
+
+  /* ---- فاصله‌گذاری ---- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+
+  /* ---- حرکت (فقط transform/opacity برای ۶۰fps) ---- */
+  --dur-fast: 140ms;
+  --dur-med: 240ms;
+  --ease-out: cubic-bezier(0.22, 0.8, 0.3, 1);
+
+  /* ---- بلور مجاز فقط روی عناصر ثابت (قانون پروژه) ---- */
+  --blur-header: 16px;
+  --blur-tabbar: 18px;
+  --blur-sheet: 22px;
+
+  /* ---- ارتفاع‌های پوسته ---- */
+  --z-header: 40;
+  --z-tabbar: 40;
+  --z-sheet: 60;
+}
+
+/* ============================================================
+   تم ۱ — لاجوردی تیره (پیش‌فرض)
+   ============================================================ */
+[data-theme='lajvardi-dark'] {
+  color-scheme: dark;
+
+  --bg: #0b1120;                /* زمینه اصلی: آبی لاجوردی تیره */
+  --bg-elevated: #10182b;
+  --surface: #131d33;           /* کارت‌ها: توپر، بدون بلور */
+  --surface-2: #18233c;
+  --surface-3: #1e2b47;
+  --surface-press: #223050;
+  --hairline: rgba(148, 176, 232, 0.14);
+  --hairline-strong: rgba(148, 176, 232, 0.26);
+
+  --text: #e8eefb;
+  --text-2: #a8b6d4;
+  --text-3: #6f7ea0;
+
+  --accent: #4f8cff;            /* لاجورد */
+  --accent-strong: #6aa0ff;
+  --accent-soft: rgba(79, 140, 255, 0.16);
+  --accent-contrast: #06101f;
+
+  --mark: #f5b942;              /* هایلایت/هشدار */
+  --mark-soft: rgba(245, 185, 66, 0.18);
+  --danger: #ff6b7a;
+  --ok: #3ddc97;
+
+  --tabbar-bg: rgba(13, 20, 38, 0.78);
+  --header-bg: rgba(11, 17, 32, 0.76);
+  --sheet-bg: rgba(16, 24, 43, 0.94);
+  --backdrop: rgba(4, 8, 18, 0.55);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --theme-color: #0b1120;
+}
+
+/* ============================================================
+   تم ۲ — لاجوردی روشن
+   ============================================================ */
+[data-theme='lajvardi-light'] {
+  color-scheme: light;
+
+  --bg: #eef2fb;
+  --bg-elevated: #f6f8fd;
+  --surface: #ffffff;
+  --surface-2: #f3f6fd;
+  --surface-3: #e9eefb;
+  --surface-press: #dfe7f8;
+  --hairline: rgba(30, 58, 110, 0.12);
+  --hairline-strong: rgba(30, 58, 110, 0.22);
+
+  --text: #14213d;
+  --text-2: #4b5b7c;
+  --text-3: #8592ad;
+
+  --accent: #2e6be6;
+  --accent-strong: #1f57c9;
+  --accent-soft: rgba(46, 107, 230, 0.12);
+  --accent-contrast: #ffffff;
+
+  --mark: #b7791f;
+  --mark-soft: rgba(183, 121, 31, 0.16);
+  --danger: #d64555;
+  --ok: #189e6a;
+
+  --tabbar-bg: rgba(255, 255, 255, 0.8);
+  --header-bg: rgba(246, 248, 253, 0.8);
+  --sheet-bg: rgba(255, 255, 255, 0.96);
+  --backdrop: rgba(20, 33, 61, 0.4);
+
+  --shadow-card: 0 1px 2px rgba(23, 43, 84, 0.08);
+  --shadow-float: 0 10px 30px rgba(23, 43, 84, 0.18);
+  --theme-color: #eef2fb;
+}
+
+/* ============================================================
+   تم ۳ — کاغذ کتابخانه
+   ============================================================ */
+[data-theme='library-paper'] {
+  color-scheme: light;
+
+  --bg: #f3ecdd;
+  --bg-elevated: #f8f3e7;
+  --surface: #fbf6ea;
+  --surface-2: #f5efe0;
+  --surface-3: #efe7d4;
+  --surface-press: #e7ddc6;
+  --hairline: rgba(96, 74, 42, 0.16);
+  --hairline-strong: rgba(96, 74, 42, 0.3);
+
+  --text: #2f2a20;
+  --text-2: #6a5f4b;
+  --text-3: #9b8e75;
+
+  --accent: #8a5a2b;            /* قهوه‌ای چرمی */
+  --accent-strong: #73481f;
+  --accent-soft: rgba(138, 90, 43, 0.13);
+  --accent-contrast: #fdf8ee;
+
+  --mark: #a3701c;
+  --mark-soft: rgba(163, 112, 28, 0.18);
+  --danger: #a83b32;
+  --ok: #4a7c46;
+
+  --tabbar-bg: rgba(248, 243, 231, 0.82);
+  --header-bg: rgba(243, 236, 221, 0.8);
+  --sheet-bg: rgba(251, 246, 234, 0.96);
+  --backdrop: rgba(47, 42, 32, 0.42);
+
+  --shadow-card: 0 1px 2px rgba(80, 62, 34, 0.12);
+  --shadow-float: 0 10px 28px rgba(80, 62, 34, 0.22);
+  --theme-color: #f3ecdd;
+}
+
+/* ============================================================
+   تم ۴ — کربن استودیو
+   ============================================================ */
+[data-theme='carbon-studio'] {
+  color-scheme: dark;
+
+  --bg: #101113;
+  --bg-elevated: #16171a;
+  --surface: #1a1c1f;
+  --surface-2: #202226;
+  --surface-3: #26292e;
+  --surface-press: #2d3036;
+  --hairline: rgba(232, 232, 236, 0.1);
+  --hairline-strong: rgba(232, 232, 236, 0.2);
+
+  --text: #ececf0;
+  --text-2: #a7a9af;
+  --text-3: #74767c;
+
+  --accent: #d8d3c7;            /* خنثی گرم استودیویی */
+  --accent-strong: #efeae0;
+  --accent-soft: rgba(216, 211, 199, 0.13);
+  --accent-contrast: #131416;
+
+  --mark: #e0a458;
+  --mark-soft: rgba(224, 164, 88, 0.16);
+  --danger: #ff7b72;
+  --ok: #7ee2a8;
+
+  --tabbar-bg: rgba(22, 23, 26, 0.8);
+  --header-bg: rgba(16, 17, 19, 0.78);
+  --sheet-bg: rgba(26, 28, 31, 0.95);
+  --backdrop: rgba(0, 0, 0, 0.6);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --theme-color: #101113;
+}

@@ -1,0 +1,154 @@
+/* ============================================================
+   layout.css — پوسته اپ: هدر ثابت (خلوت) + ناحیه اسکرول + عناوین صفحه
+   ============================================================ */
+
+#app {
+  min-height: 100dvh;
+}
+
+/* ---------- هدر بالا (خلوت) ----------
+   راست: لوگوتایپ «ویژار» | چپ: جستجو + پروفایل/تنظیمات */
+.app-header {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: var(--z-header);
+  width: min(100%, var(--app-max));
+  margin-inline: auto;
+  height: calc(var(--header-h) + var(--safe-top));
+  padding-top: var(--safe-top);
+  padding-inline: var(--sp-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+
+  /* بلور فقط روی عناصر ثابت — مجاز (قانون ۴) */
+  background: var(--header-bg);
+  -webkit-backdrop-filter: blur(var(--blur-header)) saturate(1.3);
+  backdrop-filter: blur(var(--blur-header)) saturate(1.3);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.app-header__brand {
+  font-family: var(--font-brand);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text);
+  line-height: 1;
+}
+
+.app-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  color: var(--text-2);
+  transition: background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.icon-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- ناحیه محتوا ---------- */
+.view {
+  width: min(100%, var(--app-max));
+  margin-inline: auto;
+  min-height: 100dvh;
+  padding-top: calc(var(--header-h) + var(--safe-top));
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--sp-6));
+  outline: none;
+}
+
+/* ردیف سرصفحه داخلی صفحات فرعی (جستجو/تنظیمات/…) */
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-4) var(--sp-2);
+}
+
+.page-head__title {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+}
+
+.page-head .icon-btn {
+  margin-inline-start: -8px;
+}
+
+.section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-5) var(--sp-4) var(--sp-2);
+}
+
+.section-title h2 {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+}
+
+.section-title__hint {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* کارت عمومی — توپر، بدون backdrop-filter (قانون ۴) */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-card);
+}
+
+/* حالت خالی عمومی */
+.empty-state {
+  margin: var(--sp-6) var(--sp-4);
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--r-lg);
+}
+
+.empty-state h3 {
+  font-size: var(--fs-lg);
+  margin-bottom: var(--sp-2);
+  color: var(--text);
+}
+
+.empty-state p {
+  font-size: var(--fs-sm);
+}
+
+/* انیمیشن ورود صفحه — فقط opacity/transform */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.view > .page {
+  animation: page-in var(--dur-med) var(--ease-out);
+}

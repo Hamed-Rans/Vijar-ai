@@ -1,0 +1,188 @@
+/* ============================================================
+   pages/settings.css — تنظیمات (تم‌ها، پلاس، بکاپ یک‌تپه .vijar)
+   ============================================================ */
+
+.settings-group {
+  margin: var(--sp-3) var(--sp-4) 0;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.settings-group__label {
+  padding: var(--sp-4) var(--sp-4) var(--sp-1);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--text-3);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  text-align: start;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+button.settings-row:active {
+  background: var(--surface-press);
+}
+
+.settings-row + .settings-row {
+  border-top: 1px solid var(--hairline);
+}
+
+.settings-row__icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.settings-row__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.settings-row__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-row__title {
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+.settings-row__sub {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.settings-row__chev {
+  color: var(--text-3);
+  flex: 0 0 auto;
+}
+
+.settings-row__chev svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- انتخابگر ۴ تم ---------- */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+}
+
+.theme-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  border: 2px solid var(--hairline);
+  background: var(--bg-elevated);
+  text-align: start;
+  transition: border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.theme-option:active {
+  transform: scale(0.97);
+}
+
+.theme-option.is-active {
+  border-color: var(--accent);
+}
+
+.theme-option__swatch {
+  height: 44px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  overflow: hidden;
+}
+
+.theme-option__swatch i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+}
+
+.theme-option__name {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.theme-option__check {
+  color: var(--accent);
+  display: none;
+}
+
+.theme-option__check svg {
+  width: 16px;
+  height: 16px;
+}
+
+.theme-option.is-active .theme-option__check {
+  display: block;
+}
+
+/* ---------- ذخیره‌سازی / بکاپ ---------- */
+.storage-meter {
+  padding: var(--sp-2) var(--sp-4) var(--sp-4);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.storage-meter .progress {
+  margin-top: 6px;
+}
+
+.settings-note {
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  line-height: 1.8;
+}
+
+.about {
+  text-align: center;
+  padding: var(--sp-6) var(--sp-4) var(--sp-4);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 2;
+}
+
+.about strong {
+  font-family: var(--font-brand);
+  font-size: 18px;
+  color: var(--text-2);
+  display: block;
+}
+
+/* وضعیت بکاپ */
+.backup-status {
+  padding: 0 var(--sp-4) var(--sp-3);
+  font-size: var(--fs-xs);
+  color: var(--ok);
+}
