@@ -46,6 +46,14 @@ let _uploadInput = null;
 let _displayCanvas = null;
 let _rawPhoto = null;
 let _holdRAF = null;
+let _armedSelectionRange = null;
+let _lastReaderSelectionRange = null;
+let _selectionToolPointerDown = false;
+let _selectionApplyTimer = null;
+let _selectionApplyRAF = null;
+let _selectionGestureActive = false;
+let _selectionHandlersBound = false;
+let _keyboardDockBound = false;
 
 function persistPrefs() {
     try {
@@ -133,6 +141,306 @@ async function persistNote() {
     await saveNoteRecord({ id: zr.noteId, noteType: zr.noteType, hwFilter: zr.hwFilter, blocks: zr.blocks, hwRegions: zr.hwRegions });
 }
 
+function sanitizeEditorHtml(html) {
+    const template = document.createElement('template');
+    template.innerHTML = String(html || '');
+    const allowed = new Set(['B', 'STRONG', 'U', 'BR', 'DIV', 'P']);
+    const inlineClasses = new Set(['zr-inline-bullet', 'zr-inline-quote']);
+    const clean = parent => {
+        [...parent.childNodes].forEach(node => {
+            if (node.nodeType === Node.TEXT_NODE) return;
+            if (node.nodeType !== Node.ELEMENT_NODE) { node.remove(); return; }
+            clean(node);
+            if (node.tagName === 'SPAN') {
+                const className = [...node.classList].find(name => inlineClasses.has(name));
+                if (!className) {
+                    node.replaceWith(...node.childNodes);
+                    return;
+                }
+                [...node.attributes].forEach(attr => node.removeAttribute(attr.name));
+                node.className = className;
+                return;
+            }
+            if (!allowed.has(node.tagName)) {
+                node.replaceWith(...node.childNodes);
+                return;
+            }
+            [...node.attributes].forEach(attr => node.removeAttribute(attr.name));
+        });
+    };
+    clean(template.content);
+    return template.innerHTML;
+}
+
+function saveEditableBlock(el) {
+    const blk = zr.blocks.find(x => x.id === el.dataset.ebid);
+    if (!blk) return;
+    blk.html = sanitizeEditorHtml(el.innerHTML);
+    blk.text = el.innerText || el.textContent || '';
+    void persistNote();
+}
+
+function rangeEditors(range) {
+    const body = $('zrBody');
+    if (!body) return [];
+    const editableAt = node => {
+        const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+        return element?.closest('.zr-editable');
+    };
+    const start = editableAt(range.startContainer);
+    const end = editableAt(range.endContainer);
+    const all = [...body.querySelectorAll('.zr-editable')];
+    const startIndex = all.indexOf(start);
+    const endIndex = all.indexOf(end);
+    if (startIndex >= 0 && endIndex >= 0) return all.slice(Math.min(startIndex, endIndex), Math.max(startIndex, endIndex) + 1);
+    return [];
+}
+
+function getCurrentOrSavedReaderRange() {
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed && selection.rangeCount) {
+        const current = selection.getRangeAt(0).cloneRange();
+        if (rangeEditors(current).length) {
+            _lastReaderSelectionRange = current.cloneRange();
+            return current;
+        }
+    }
+    if (_lastReaderSelectionRange && rangeEditors(_lastReaderSelectionRange).length) {
+        return _lastReaderSelectionRange.cloneRange();
+    }
+    return null;
+}
+
+function selectedTextNodes(editor, range) {
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.nodeValue?.length) continue;
+        try { if (range.intersectsNode(node)) nodes.push(node); } catch { /* ignore stale nodes */ }
+    }
+    return nodes;
+}
+
+function applyInlineToolToSelection(format, range) {
+    const selection = window.getSelection();
+    if (!selection) return range;
+    selection.removeAllRanges();
+    selection.addRange(range.cloneRange());
+    if (format === 'bold') {
+        document.execCommand('bold', false, null);
+        return selection.rangeCount ? selection.getRangeAt(0).cloneRange() : range;
+    }
+
+    // Underline is wrapped explicitly: some mobile engines leave execCommand's
+    // collapsed-caret state on and fail to underline the later selected range.
+    const editor = rangeEditors(range)[0];
+    if (!editor) return range;
+    const texts = selectedTextNodes(editor, range);
+    const alreadyUnderlined = texts.length > 0 && texts.every(node => node.parentElement?.closest('u'));
+    if (alreadyUnderlined) {
+        document.execCommand('underline', false, null);
+        return selection.rangeCount ? selection.getRangeAt(0).cloneRange() : range;
+    }
+
+    const activeRange = selection.getRangeAt(0);
+    const contents = activeRange.extractContents();
+    const underline = document.createElement('u');
+    underline.append(contents);
+    activeRange.insertNode(underline);
+    const restoredRange = document.createRange();
+    restoredRange.selectNodeContents(underline);
+    selection.removeAllRanges();
+    selection.addRange(restoredRange);
+    return restoredRange.cloneRange();
+}
+
+function animateInlineFormat(el, range, format) {
+    const selector = format === 'bold' ? 'b, strong' : 'u';
+    const revealClass = format === 'bold' ? 'zr-bold-reveal' : 'zr-underline-reveal';
+    const activeClass = format === 'bold' ? 'is-bold' : 'is-underlined';
+    el.querySelectorAll(selector).forEach(node => {
+        if (node.classList.contains(revealClass)) return;
+        if (range) {
+            try { if (!range.intersectsNode(node)) return; } catch { return; }
+        }
+        node.classList.add(revealClass);
+        void node.offsetWidth;
+        requestAnimationFrame(() => node.classList.add(activeClass));
+    });
+}
+
+function rangeStartsAtSentenceStart(editor, range) {
+    const beforeRange = document.createRange();
+    beforeRange.selectNodeContents(editor);
+    beforeRange.setEnd(range.startContainer, range.startOffset);
+    const prefix = beforeRange.toString();
+    const lastBoundary = Math.max(
+        prefix.lastIndexOf('.'), prefix.lastIndexOf('!'), prefix.lastIndexOf('?'),
+        prefix.lastIndexOf('؟'), prefix.lastIndexOf('۔'),
+        prefix.lastIndexOf('\n'), prefix.lastIndexOf('\r')
+    );
+    const textAfterBoundary = prefix.slice(lastBoundary + 1);
+    return /^[\s"'“”‘’«»([{]*$/u.test(textAfterBoundary);
+}
+
+function removeSelectedBullet(editor, range) {
+    const wrappers = [...new Set(selectedTextNodes(editor, range)
+        .map(node => node.parentElement?.closest('span.zr-inline-bullet'))
+        .filter(Boolean))];
+    if (!wrappers.length) return false;
+    wrappers.forEach(wrapper => wrapper.replaceWith(...wrapper.childNodes));
+    saveEditableBlock(editor);
+    return true;
+}
+
+function applySelectedSnippetTool(tool, range) {
+    const editors = rangeEditors(range);
+    if (editors.length !== 1) return null;
+    const editor = editors[0];
+    const className = tool === 'bullet' ? 'zr-inline-bullet' : 'zr-inline-quote';
+    const textNodes = selectedTextNodes(editor, range);
+    if (!textNodes.length) return null;
+
+    // Do not nest duplicate decorations if the same selected fragment is clicked twice.
+    const existing = textNodes.map(node => node.parentElement?.closest(`span.${className}`));
+    if (existing.every(Boolean) && existing.every(node => node === existing[0])) {
+        return { editor, range, alreadyApplied: true };
+    }
+
+    const selection = window.getSelection();
+    if (!selection) return null;
+    selection.removeAllRanges();
+    selection.addRange(range.cloneRange());
+    const activeRange = selection.getRangeAt(0);
+    const selectedContents = activeRange.extractContents();
+    const wrapper = document.createElement('span');
+    wrapper.className = className;
+    wrapper.append(selectedContents);
+    activeRange.insertNode(wrapper);
+
+    const appliedRange = document.createRange();
+    appliedRange.selectNodeContents(wrapper);
+    selection.removeAllRanges();
+    selection.addRange(appliedRange);
+    saveEditableBlock(editor);
+    return { editor, range: appliedRange, alreadyApplied: false };
+}
+
+function hasArmedEditorTools() {
+    return zr.activeEditFormats.has('bold') || zr.activeEditFormats.has('underline');
+}
+
+function updateEditToolButtons() {
+    document.querySelectorAll('#screenReader [data-etool]').forEach(button => {
+        const tool = button.dataset.etool;
+        const active = zr.activeEditFormats.has(tool);
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+    });
+}
+
+function applyArmedEditorTools() {
+    if (zr.mode !== 'edit' || !hasArmedEditorTools() || !_armedSelectionRange) return;
+    const range = _armedSelectionRange.cloneRange();
+    const editors = rangeEditors(range);
+    const selection = window.getSelection();
+    if (!selection) return;
+
+    clearTimeout(_selectionApplyTimer);
+    cancelAnimationFrame(_selectionApplyRAF);
+    _selectionApplyTimer = null;
+    _selectionApplyRAF = null;
+    for (const format of ['bold', 'underline']) {
+        if (!zr.activeEditFormats.has(format) || !editors.length) continue;
+        const formattedRange = applyInlineToolToSelection(format, range);
+        editors.forEach(editor => animateInlineFormat(editor, formattedRange, format));
+        zr.activeEditFormats.delete(format);
+    }
+    editors.forEach(saveEditableBlock);
+    _armedSelectionRange = null;
+    updateEditToolButtons();
+    showToast('قالب‌بندی اعمال شد');
+}
+
+function scheduleArmedEditorSelection() {
+    clearTimeout(_selectionApplyTimer);
+    cancelAnimationFrame(_selectionApplyRAF);
+    _selectionApplyRAF = null;
+    _selectionApplyTimer = setTimeout(applyArmedEditorTools, 55);
+}
+
+function bindSelectionBehavior() {
+    if (_selectionHandlersBound) return;
+    _selectionHandlersBound = true;
+    document.addEventListener('selectionchange', () => {
+        const selection = window.getSelection();
+        if (!selection || selection.isCollapsed || !selection.rangeCount) {
+            if (!_selectionToolPointerDown) _lastReaderSelectionRange = null;
+            return;
+        }
+        const range = selection.getRangeAt(0);
+        const editors = rangeEditors(range);
+        if (!editors.length || zr.mode !== 'edit') return;
+        _lastReaderSelectionRange = range.cloneRange();
+        if (hasArmedEditorTools()) {
+            _armedSelectionRange = range.cloneRange();
+            if (!_selectionGestureActive) scheduleArmedEditorSelection();
+        }
+    });
+
+    // Capture the selection before the toolbar can take focus or the browser collapses it.
+    document.addEventListener('pointerdown', event => {
+        const target = event.target instanceof Element ? event.target : event.target.parentElement;
+        _selectionToolPointerDown = Boolean(target?.closest('[data-etool]'));
+        const selection = window.getSelection();
+        if (_selectionToolPointerDown && selection && !selection.isCollapsed && selection.rangeCount) {
+            const range = selection.getRangeAt(0);
+            if (rangeEditors(range).length) _lastReaderSelectionRange = range.cloneRange();
+        } else if (!_selectionToolPointerDown && target?.closest('.zr-editable') && (!selection || selection.isCollapsed)) {
+            _lastReaderSelectionRange = null;
+        }
+        if (zr.mode === 'edit' && hasArmedEditorTools()) _selectionGestureActive = true;
+    }, true);
+    const finishSelectionGesture = () => {
+        if (!_selectionGestureActive) return;
+        _selectionGestureActive = false;
+        if (_armedSelectionRange) {
+            clearTimeout(_selectionApplyTimer);
+            _selectionApplyTimer = null;
+            cancelAnimationFrame(_selectionApplyRAF);
+            _selectionApplyRAF = requestAnimationFrame(applyArmedEditorTools);
+        }
+    };
+    document.addEventListener('pointerup', finishSelectionGesture, true);
+    document.addEventListener('pointercancel', finishSelectionGesture, true);
+}
+
+function bindKeyboardDock() {
+    if (_keyboardDockBound) return;
+    _keyboardDockBound = true;
+    const update = () => {
+        const reader = $('screenReader');
+        if (!reader || reader.classList.contains('hidden')) return;
+        const viewport = window.visualViewport;
+        const active = document.activeElement;
+        const typingFocus = active?.matches('input, textarea, [contenteditable="true"]');
+        let inset = 0;
+        if (viewport && typingFocus) {
+            const visibleBottom = viewport.offsetTop + viewport.height;
+            inset = Math.max(0, reader.getBoundingClientRect().bottom - visibleBottom);
+        }
+        reader.style.setProperty('--zr-keyboard-inset', `${Math.round(inset)}px`);
+        reader.classList.toggle('zr-keyboard-open', inset > 0);
+    };
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    document.addEventListener('focusin', update, true);
+    document.addEventListener('focusout', () => setTimeout(update, 80), true);
+    update();
+}
+
 async function syncMahakCount() {
     const q = await listMahakQueue();
     zr.mahakCount = q.length;
@@ -146,6 +454,14 @@ export async function openReader(noteId, startZharfa = false) {
     note.lastOpened = Date.now();
     state.activeNoteId = noteId;
     zr.noteId = noteId;
+    zr.activeEditFormats.clear();
+    _armedSelectionRange = null;
+    _lastReaderSelectionRange = null;
+    _selectionToolPointerDown = false;
+    clearTimeout(_selectionApplyTimer);
+    cancelAnimationFrame(_selectionApplyRAF);
+    _selectionApplyTimer = null;
+    _selectionApplyRAF = null;
     zr.noteType = note.type === 'handwritten' ? 'image' : 'text';
     zr.hwFilter = note.inkMode || 'ink';
     zr.mode = 'edit';
@@ -181,6 +497,14 @@ export async function openReader(noteId, startZharfa = false) {
 
 export function closeReader() {
     clearInterval(zr.timerInterval);
+    zr.activeEditFormats.clear();
+    _armedSelectionRange = null;
+    _lastReaderSelectionRange = null;
+    _selectionToolPointerDown = false;
+    clearTimeout(_selectionApplyTimer);
+    cancelAnimationFrame(_selectionApplyRAF);
+    _selectionApplyTimer = null;
+    _selectionApplyRAF = null;
     zr.mode = 'edit';
     zr.hasTimer = false;
     zr.lockActive = false;
@@ -356,17 +680,16 @@ export function renderReader() {
         : zr.scrollPct;
 
     const headerHtml = isEdit ? `
-        <header class="zr-header">
-            <div class="zr-h-group">
+        <header class="zr-header zr-header-edit">
+            <div class="zr-header-island zr-header-island-enter">
+                <button type="button" class="zr-enter-btn" id="zrEnterBtn">ورود به ژرفا</button>
+            </div>
+            <div class="zr-header-island zr-header-island-title" title="${esc(note.title)}">
+                <div class="zr-h-title">${esc(note.title)}</div>
                 <button type="button" class="zr-icon-btn" id="zrBackBtn" aria-label="بازگشت">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M9 18l6-6-6-6"/></svg>
                 </button>
-                <div class="zr-h-meta">
-                    <div class="zr-h-title">${esc(note.title)}</div>
-                    <div class="zr-h-saved"><span class="zr-saved-dot"></span>ذخیره آفلاین</div>
-                </div>
             </div>
-            <button type="button" class="zr-enter-btn" id="zrEnterBtn">ورود به ژرفا</button>
         </header>` : `
         <header class="zr-header">
             <button type="button" class="zr-icon-btn" id="zrExitBtn" aria-label="خروج از ژرفا">
@@ -392,11 +715,10 @@ export function renderReader() {
         </div>` : '';
 
     const editTools = `
-        <button type="button" class="zr-edit-btn ${zr.activeEditFormats.has('bold') ? 'active' : ''}" data-etool="bold" title="بولد"><strong>B</strong></button>
-        <button type="button" class="zr-edit-btn ${zr.activeEditFormats.has('underline') ? 'active' : ''}" data-etool="underline" title="زیرخط"><u>U</u></button>
-        <button type="button" class="zr-edit-btn" data-etool="h2" title="تیتر">H</button>
-        <button type="button" class="zr-edit-btn" data-etool="bullet" title="لیست">•</button>
-        <button type="button" class="zr-edit-btn" data-etool="callout" title="کادر نکته">|</button>
+        <button type="button" class="zr-edit-btn ${zr.activeEditFormats.has('bold') ? 'active' : ''}" data-etool="bold" title="بولد" aria-pressed="${zr.activeEditFormats.has('bold')}"><strong>B</strong></button>
+        <button type="button" class="zr-edit-btn ${zr.activeEditFormats.has('underline') ? 'active' : ''}" data-etool="underline" title="زیرخط" aria-pressed="${zr.activeEditFormats.has('underline')}"><u>U</u></button>
+        <button type="button" class="zr-edit-btn" data-etool="bullet" title="لیست" aria-pressed="false">•</button>
+        <button type="button" class="zr-edit-btn" data-etool="callout" title="کادر نکته" aria-pressed="false">|</button>
         <button type="button" class="zr-edit-btn" data-etool="camera" title="افزودن عکس">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3"/></svg>
         </button>`;
@@ -479,6 +801,8 @@ export function renderReader() {
         </div>`;
 
     bindEvents(isEdit);
+    bindSelectionBehavior();
+    bindKeyboardDock();
     if (zr.noteType === 'text') renderTextNote();
     else renderImageNote();
     if (!isEdit) requestAnimationFrame(positionLiquidCapsule);
@@ -588,7 +912,7 @@ function renderTextNote() {
         ${hideMastered && masteredCnt ? `<div class="zr-hidden-chip"><span>${toFa(masteredCnt)} بخش تصفیه‌شده پنهان شد</span><span>فقط ناآشناها</span></div>` : ''}
         ${zr.blocks.map(b => {
             if (hideMastered && b.mastered) return '';
-            let html = esc(b.text);
+            let html = sanitizeEditorHtml(typeof b.html === 'string' ? b.html : esc(b.text));
             if (!isEdit) {
                 if (b.gold) html = `<span class="hl-gold">${html}</span>`;
                 else if (b.coral) html = `<span class="hl-coral">${html}</span>`;
@@ -610,12 +934,8 @@ function renderTextNote() {
     if (isEdit) {
         body.querySelectorAll('.zr-editable').forEach(el => {
             el.addEventListener('contextmenu', e => e.preventDefault());
-            el.onfocus = () => {
-                zr.activeBlockId = el.dataset.ebid;
-                if (zr.activeEditFormats.has('bold')) document.execCommand('bold', false, null);
-                if (zr.activeEditFormats.has('underline')) document.execCommand('underline', false, null);
-            };
-            el.oninput = () => { const blk = zr.blocks.find(x => x.id === el.dataset.ebid); if (blk) { blk.text = el.textContent; persistNote(); } };
+            el.onfocus = () => { zr.activeBlockId = el.dataset.ebid; };
+            el.oninput = () => saveEditableBlock(el);
         });
     } else {
         body.querySelectorAll('.zr-block').forEach(el => {
@@ -717,32 +1037,58 @@ function bindLasso() {
 }
 
 function handleEditTool(t) {
-    const blk = zr.blocks.find(b => b.id === zr.activeBlockId) || zr.blocks[0];
-    if (t === 'bold' || t === 'underline') {
-        const sel = window.getSelection();
-        if (sel && !sel.isCollapsed) {
-            document.execCommand(t, false, null);
-            showToast(t === 'bold' ? 'بولد اعمال شد' : 'زیرخط اعمال شد');
-        } else {
-            if (zr.activeEditFormats.has(t)) zr.activeEditFormats.delete(t);
-            else zr.activeEditFormats.add(t);
-            document.execCommand(t, false, null);
-            showToast(zr.activeEditFormats.has(t)
-                ? (t === 'bold' ? 'حالت بولد فعال شد' : 'حالت زیرخط فعال شد')
-                : (t === 'bold' ? 'بولد غیرفعال شد' : 'زیرخط غیرفعال شد'));
-        }
-        $('screenReader').querySelectorAll('[data-etool]').forEach(b => {
-            if (b.dataset.etool === 'bold' || b.dataset.etool === 'underline') {
-                b.classList.toggle('active', zr.activeEditFormats.has(b.dataset.etool));
-            }
+    const inlineTool = t === 'bold' || t === 'underline';
+    const blockTool = t === 'bullet' || t === 'callout';
+    const selectedRange = getCurrentOrSavedReaderRange();
+    const editors = selectedRange ? rangeEditors(selectedRange) : [];
+    const canFormatSelection = selectedRange && editors.length > 0;
+
+    if (inlineTool && canFormatSelection) {
+        const formattedRange = applyInlineToolToSelection(t, selectedRange);
+        editors.forEach(editor => {
+            animateInlineFormat(editor, formattedRange, t);
+            saveEditableBlock(editor);
         });
-    } else if ((t === 'h2' || t === 'bullet' || t === 'callout') && blk) {
-        blk.type = blk.type === t ? 'p' : t; persistNote(); renderTextNote();
+        zr.activeEditFormats.delete(t);
+        showToast(t === 'bold' ? 'بولد اعمال شد' : 'زیرخط اعمال شد');
+    } else if (blockTool && canFormatSelection) {
+        const singleEditor = editors.length === 1 ? editors[0] : null;
+        if (t === 'bullet' && singleEditor && removeSelectedBullet(singleEditor, selectedRange)) {
+            showToast('نقطه از متن انتخاب‌شده برداشته شد');
+        } else if (singleEditor && !rangeStartsAtSentenceStart(singleEditor, selectedRange)) {
+            showToast('برای اعمال نقطه یا خط، انتخاب را از ابتدای جمله شروع کن');
+        } else {
+            const applied = applySelectedSnippetTool(t, selectedRange);
+            if (applied) {
+                showToast(applied.alreadyApplied ? 'این قسمت از قبل قالب‌بندی شده' : 'قالب‌بندی روی متن انتخاب‌شده اعمال شد');
+            } else {
+                showToast('لطفاً متنی از یک پاراگراف انتخاب کن');
+            }
+        }
+    } else if (inlineTool) {
+        if (zr.activeEditFormats.has(t)) zr.activeEditFormats.delete(t);
+        else zr.activeEditFormats.add(t);
+        showToast(zr.activeEditFormats.has(t)
+            ? (t === 'bold' ? 'بولد فعاله؛ متن را انتخاب کن' : 'زیرخط فعاله؛ متن را انتخاب کن')
+            : (t === 'bold' ? 'بولد غیرفعال شد' : 'زیرخط غیرفعال شد'));
+    } else if (blockTool) {
+        showToast('اول جمله را کامل انتخاب کن، بعد ابزار را بزن');
     } else if (t === 'camera') {
         openSheet(`<h3 style="margin:0;font-size:15px;">تصویر دست‌نویس</h3><button type="button" class="btn btn-primary" id="zrUpBtn">انتخاب عکس واقعی</button><button type="button" class="btn" id="zrHwBtn">نمایش نمونه دست‌نویس</button>`);
         $('zrUpBtn').onclick = () => { closeSheet(); ensureUploadInput().click(); };
         $('zrHwBtn').onclick = () => { closeSheet(); zr.noteType = 'image'; renderReader(); };
+        return;
     }
+
+    clearTimeout(_selectionApplyTimer);
+    cancelAnimationFrame(_selectionApplyRAF);
+    _selectionApplyTimer = null;
+    _selectionApplyRAF = null;
+    _armedSelectionRange = null;
+    _lastReaderSelectionRange = null;
+    _selectionToolPointerDown = false;
+    _selectionGestureActive = false;
+    updateEditToolButtons();
 }
 
 function openVinaSheet(ctx = {}) {
