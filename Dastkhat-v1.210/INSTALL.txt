@@ -1,0 +1,49 @@
+Dastkhat v1.210 | دستخط
+=======================
+
+DESKTOP (Windows / macOS / Linux, Figma, Word, Photoshop ...)
+  Desktop/Variable/  one file per family, every weight 100-900 (recommended)
+  Desktop/Static/    nine separate weights per family
+  Install ONE of the two folders, never both: the family names are identical.
+  Windows: select the .ttf files, right-click, Install.
+  macOS:   double-click a .ttf, then Install Font.
+
+  Builds:
+    Main   Persian + Latin
+    FaNum  Latin digits 0-9 display as Persian digits
+    NoEn   Persian only (pair with your own Latin font)
+
+  Families, by dot style:
+    Dastkhat           square dots, the default for interfaces and body text
+    Dastkhat Diamond   squares turned 45 degrees, softer and more classic
+    Dastkhat Bar       adjacent dots merge into bars, for logos and headlines
+    Dastkhat Dots      circular dots, the same geometry with a softer texture
+    Dastkhat BarDots   adjacent circles merge into capsules, for rounded logos
+  The Bar and BarDots families are made for short text; avoid them for reading.
+
+WEBSITES
+  1. Copy the Web/ folder into your project (keep dastkhat.css next to fonts/).
+  2. <link rel="stylesheet" href="/Web/dastkhat.css">
+  3. body { font-family: var(--font-dastkhat), system-ui, sans-serif; }
+  Other variables: --font-dastkhat-diamond, --font-dastkhat-bar,
+                   --font-dastkhat-dots, --font-dastkhat-bardots,
+                   --font-dastkhat-fanum.
+  Open Web/webfont-test.html through a local server to check.
+  The ?v=1.210 on the font URLs is the release version. Keep it, and change it
+  when you upgrade: the file names stay the same between releases, so without
+  it a browser keeps the fonts it already cached.
+
+CURRENCY SIGNS
+  Rial has a Unicode code point: ﷼ U+FDFC. The toman does not, so Dastkhat's
+  toman signs live in the Private Use Area and render in Dastkhat only:
+    U+E000  toman, compact      U+E001  rial, compact      U+E002  toman, word
+  Write «تومان» as a word in anything that must survive a fallback font or a
+  copy and paste. Two opt-in features turn the typed words into the signs:
+    .price      { font-feature-settings: 'ss02'; }   /* compact signs */
+    .price-long { font-feature-settings: 'ss03'; }   /* word sign, and ﷼ */
+
+LICENSE
+  SIL Open Font License 1.1 (OFL.txt). Free for personal and commercial use.
+  Keep OFL.txt with any copy you share. Derived from Vazirmatn; see THIRD-PARTY-NOTICES.txt.
+
+https://dastyar.io

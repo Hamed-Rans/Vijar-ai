@@ -1,0 +1,186 @@
+/* منوی کانتکست مورف‌شونده (هولد روی جزوه یا دسته‌بندی) + ساب‌منوی تلگرامی */
+.ctx-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(2, 6, 16, 0.36);
+    z-index: 440;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+}
+.ctx-backdrop.open { opacity: 1; pointer-events: auto; }
+
+.ctx-menu {
+    position: absolute;
+    width: 196px;
+    border-radius: 20px;
+    background: var(--surface-sheet);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+    z-index: 450;
+    transform: scale(0.32);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.28s cubic-bezier(0.22, 1.15, 0.36, 1), opacity 0.18s ease, height 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ctx-menu.open {
+    transform: scale(1);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.ctx-track {
+    position: relative;
+    width: 100%;
+}
+.ctx-panel {
+    width: 100%;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.ctx-panel.sub {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: translateX(-100%);
+    opacity: 0;
+    pointer-events: none;
+}
+.ctx-menu.show-sub .ctx-panel.main {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: translateX(100%);
+    opacity: 0;
+    pointer-events: none;
+}
+.ctx-menu.show-sub .ctx-panel.sub {
+    position: relative;
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.ctx-color-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 10px 6px;
+}
+.ctx-color-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.14s ease;
+}
+.ctx-color-dot:hover { transform: scale(1.15); }
+.ctx-color-dot.active { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.45); }
+
+.ctx-item {
+    width: 100%;
+    border: none;
+    border-radius: 13px;
+    background: transparent;
+    color: var(--text-main);
+    padding: 9px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: right;
+    transition: background 0.14s ease, transform 0.12s ease;
+}
+.ctx-item-lead { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.ctx-item-lead span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-item:hover { background: rgba(128, 128, 128, 0.12); }
+.ctx-item:active { transform: scale(0.97); }
+.ctx-item.danger { color: var(--rose); }
+.ctx-item.danger:hover { background: var(--rose-soft); }
+.ctx-item.active { background: var(--accent-soft); color: var(--accent); }
+.ctx-sep { height: 1px; background: var(--border-subtle); margin: 2px 6px; }
+
+.ctx-sub-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px 6px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-subtle);
+    margin-bottom: 2px;
+}
+.ctx-back-btn {
+    border: none;
+    background: rgba(128, 128, 128, 0.12);
+    color: var(--text-main);
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+/* مودال تایید حذف */
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.btn-danger-solid {
+    height: 42px;
+    border: none;
+    border-radius: 14px;
+    background: var(--rose);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+/* لیست چیدمان دسته‌بندی‌ها با درگ/هولد */
+.reorder-list { display: flex; flex-direction: column; gap: 7px; }
+.reorder-row {
+    padding: 10px 12px;
+    border-radius: 15px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    user-select: none;
+    touch-action: none;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.reorder-row.dragging {
+    border-color: var(--accent);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+    opacity: 0.92;
+    z-index: 5;
+}
+.reorder-handle { color: var(--text-soft); font-size: 15px; cursor: grab; padding: 0 4px; }
+.reorder-name { flex: 1; font-size: 12.5px; font-weight: 800; color: var(--text-main); }
+.reorder-arrows { display: inline-flex; gap: 4px; }
+.reorder-arr {
+    width: 28px; height: 28px; border-radius: 9px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(128, 128, 128, 0.1);
+    color: var(--text-main);
+    cursor: pointer;
+    font-size: 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.reorder-arr:disabled { opacity: 0.3; cursor: not-allowed; }

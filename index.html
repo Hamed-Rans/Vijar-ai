@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="lapis-dark" data-header="dual" data-font="estedad">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ویژار | پیش‌نمایش تعاملی نسخه اندروید</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gulzar&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/estedad@latest/index.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/estedad-variable@latest/index.css">
+    <link rel="stylesheet" href="src/styles/themes.css">
+    <link rel="stylesheet" href="src/styles/base.css">
+    <link rel="stylesheet" href="src/styles/components.css">
+    <link rel="stylesheet" href="src/styles/reader.css">
+    <link rel="stylesheet" href="src/styles/mahak.css">
+    <link rel="stylesheet" href="src/styles/context-menu.css">
+</head>
+<body>
+<div class="stage">
+    <!-- قاب گوشی اندرویدی -->
+    <div class="phone-frame">
+        <div class="status-bar">
+            <span>۱۶:۳۴</span>
+            <div class="camera-hole"></div>
+            <span>WiFi • 92%</span>
+        </div>
+
+        <div class="app-shell" id="appShell">
+            <div class="zharfa-glow"></div>
+            <div class="header-top-fade" aria-hidden="true"></div>
+            <div class="toast" id="toastBox">ذخیره شد</div>
+
+            <!-- هدر شناور -->
+            <header class="header-wrap" id="mainHeader">
+                <div class="header-pill-brand">
+                    <button type="button" class="brand-btn" id="brandBtn">
+                        <span class="brand-title">ویژار</span>
+                    </button>
+                </div>
+                <div class="header-pill-actions">
+                    <button type="button" class="icon-btn" id="openSearchBtn" aria-label="جستجو">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+                    </button>
+                    <button type="button" class="icon-btn" id="openProfileBtn" aria-label="پروفایل و تنظیمات">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-3.8 5-5.5 8-5.5s6.2 1.7 8 5.5"/></svg>
+                        <span class="plus-dot" title="ویژار پلاس"></span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- صفحه ۱: جزوه‌ها -->
+            <main class="screen tab-screen" id="screenNotes">
+                <div class="sec-head">
+                    <h2>دسته‌بندی‌ها</h2>
+                    <button type="button" class="link-btn" id="allCoursesBtn">همه (۲)</button>
+                </div>
+                <div class="courses-row" id="coursesRow"></div>
+
+                <section class="continue-card">
+                    <div class="continue-body">
+                        <div class="continue-status">
+                            <span class="continue-dot"></span>
+                            <span>ادامه مطالعه</span>
+                        </div>
+                        <h3 class="continue-title">راهنمای کامل کار با ویژار</h3>
+                        <div class="continue-meta">راهنمای ویژار • صفحه ۱ از ۱</div>
+                        <div class="continue-prog-row">
+                            <div class="slim-bar">
+                                <div class="slim-fill" style="width:72%;">
+                                    <span class="slim-knob"></span>
+                                </div>
+                            </div>
+                            <span class="continue-pct">۷۲٪</span>
+                        </div>
+                        <div class="continue-cta-row">
+                            <button type="button" class="zharfa-btn" id="heroZharfaBtn">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                                ورود به ژرفا
+                            </button>
+                        </div>
+                    </div>
+                    <div class="continue-preview" aria-hidden="true">
+                        <div class="cp-head"></div>
+                        <div class="cp-line"></div>
+                        <div class="cp-hl"><span></span></div>
+                        <div class="cp-line short"></div>
+                        <div class="cp-box"><span></span></div>
+                    </div>
+                </section>
+
+                <div class="sec-head">
+                    <h2 id="notesTitle">همه جزوه‌ها</h2>
+                    <div style="display:inline-flex;align-items:center;gap:6px;">
+                        <button type="button" class="sort-pill-btn" id="notesSortBtn">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+                            <span id="notesSortLbl">اولویت دسته</span>
+                        </button>
+                        <button type="button" class="link-btn hidden" id="clearCourseBtn">نمایش همه</button>
+                    </div>
+                </div>
+                <div class="notes-list" id="notesList"></div>
+            </main>
+
+            <!-- صفحه ۲: محک -->
+            <main class="screen tab-screen tab-off-left" id="screenMahak">
+                <div id="mahakRoot"></div>
+            </main>
+
+            <!-- جلسه مرور هوشمند محک -->
+            <section class="screen mahak-session-screen hidden" id="screenMahakSession"></section>
+
+            <!-- صفحه ۳: نمایشگر جزوه و ژرفا -->
+            <section class="screen reader-screen hidden" id="screenReader">
+                <div class="reader-header">
+                    <button type="button" class="icon-btn" style="width:36px; height:36px;" id="readerBackBtn" aria-label="بازگشت">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                    <div class="reader-title" id="readerTitle">عنوان جزوه</div>
+                    <button type="button" class="zharfa-btn" id="toggleZharfaBtn">ورود به ژرفا</button>
+                </div>
+
+                <div id="readerBody"></div>
+
+                <div class="page-pill hidden" id="pagePill">
+                    <button type="button" class="pill-sm-btn" id="prevPgBtn">‹</button>
+                    <button type="button" class="pill-sm-btn" id="jumpPgBtn">صفحه ۱ از ۳</button>
+                    <button type="button" class="pill-sm-btn" id="nextPgBtn">›</button>
+                    <button type="button" class="pill-sm-btn" id="bmPgBtn" aria-label="نشانک">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                    </button>
+                </div>
+
+                <div class="zharfa-dock hidden" id="zharfaDock">
+                    <button type="button" class="z-tool-btn active" data-t="mahak"><span>نکته محک</span></button>
+                    <button type="button" class="z-tool-btn" data-t="excerpt"><span>چکیده منتخب</span></button>
+                    <button type="button" class="z-tool-btn" data-t="ai"><span>توضیح AI</span></button>
+                </div>
+            </section>
+
+            <!-- نوار پایین قوس‌دار جمع‌وجور -->
+            <div class="bottom-nav-wrap" id="bottomNav">
+                <div class="add-popover-backdrop" id="addPopoverBackdrop"></div>
+                <nav class="concave-bar">
+                    <div class="concave-glass" aria-hidden="true"></div>
+                    <svg class="concave-svg" viewBox="0 0 244 56" fill="none" aria-hidden="true">
+                        <path class="concave-bg" d="M28,0.75 L86,0.75 Q92.5,0.75 93.72,6.5 A28.5,28.5 0 0 0 150.28,6.5 Q151.5,0.75 158,0.75 L216,0.75 A27.25,27.25 0 0 1 216,55.25 L28,55.25 A27.25,27.25 0 0 1 28,0.75 Z"/>
+                    </svg>
+                    <button type="button" class="nav-tab active" data-nav="notes">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                        <span>جزوه‌ها</span>
+                    </button>
+                    <div></div>
+                    <button type="button" class="nav-tab" data-nav="mahak">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                        <span>محک</span>
+                        <span class="nav-badge" id="mahakBadge">۳</span>
+                    </button>
+                </nav>
+                <div class="add-morph-box" id="addMorphBox" role="menu">
+                    <svg class="add-morph-svg" viewBox="0 0 166 240" fill="none" aria-hidden="true">
+                        <path class="add-morph-path" d="M22,0.75 L144,0.75 A21.25,21.25 0 0 1 165.25,22 L165.25,190.5 A18,18 0 0 1 147.25,208.5 L113,208.5 Q107,208.5 107,215.25 A24,24 0 0 1 59,215.25 Q59,208.5 53,208.5 L18.75,208.5 A18,18 0 0 1 0.75,190.5 L0.75,22 A21.25,21.25 0 0 1 22,0.75 Z"/>
+                    </svg>
+                    <div class="add-morph-items">
+                        <button type="button" class="add-pop-item" id="popInkBtn">
+                            <span class="add-pop-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
+                            <span>اسکن جزوه</span>
+                        </button>
+                        <button type="button" class="add-pop-item" id="popPdfBtn">
+                            <span class="add-pop-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+                            <span>فایل PDF</span>
+                        </button>
+                        <button type="button" class="add-pop-item" id="popTextBtn">
+                            <span class="add-pop-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span>
+                            <span>جزوه متنی</span>
+                        </button>
+                        <button type="button" class="add-pop-item" id="popCatBtn">
+                            <span class="add-pop-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg></span>
+                            <span>دسته‌بندی جدید</span>
+                        </button>
+                    </div>
+                    <button type="button" class="add-morph-trigger" id="openAddBtn" aria-label="افزودن جزوه">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- شیت پایین عمومی -->
+            <div class="sheet-overlay" id="sheetOverlay">
+                <div class="sheet-panel" id="sheetPanel"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module" src="src/js/app.js"></script>
+</body>
+</html>
