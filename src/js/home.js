@@ -247,12 +247,18 @@ export function renderNotes() {
     $('notesTitle').textContent = !isAll && activeC ? `جزوه‌های ${activeC.name}` : 'همه جزوه‌ها';
     $('clearCourseBtn').classList.toggle('hidden', isAll);
 
-    $('notesList').innerHTML = list.map((n, idx) => `
-        <article class="note-row-card" data-nid="${n.id}" style="animation-delay:${idx * 45}ms;">
+    const listEl = $('notesList');
+    listEl.style.animation = 'none';
+    void listEl.offsetHeight;
+    listEl.innerHTML = list.map((n, idx) => `
+        <article class="note-row-card" data-nid="${n.id}" style="animation-delay:${idx * 42}ms;">
             <div class="note-info">
                 <h3 class="note-title">${n.pinned ? `<span class="pin-mini-dot"></span> ` : ''}${esc(n.title)}</h3>
                 <div class="note-meta">${esc(n.courseName)} • ${toFa(n.pages)} صفحه • ${esc(n.kind)}</div>
-                <div class="thin-ready"><div style="width:${n.ready}%;"></div></div>
+                <div class="thin-ready-row">
+                    <div class="thin-ready"><div style="width:${n.ready}%;"></div></div>
+                    <span class="thin-ready-pct">${toFa(n.ready)}٪</span>
+                </div>
             </div>
             ${renderThumb(n)}
         </article>

@@ -32,14 +32,47 @@ document.addEventListener('DOMContentLoaded', () => {
     $('popInkBtn').onclick = () => { toggleAddPopover(false); openInkStudio(); };
     $('popPdfBtn').onclick = () => {
         toggleAddPopover(false);
-        const id = 'n_pdf_' + Date.now();
-        NOTES.unshift({ id, courseId: 'c2', courseName: 'ادبیات عرب', type: 'pdf', title: 'جزوه PDF جدید استاد', pages: 6, kind: 'PDF', ready: 0, currentPage: 0, bookmarks: [], paragraphs: [{ id: 'p_new', text: 'متن استخراج‌شده از فایل PDF تایپی.', excerpt: false, marks: [] }] });
-        renderNotes(); openReader(id, false);
+        const inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = 'application/pdf';
+        inp.onchange = e => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const id = 'n_pdf_' + Date.now();
+            const pdfUrl = URL.createObjectURL(f);
+            NOTES.unshift({ id, courseId: 'all', courseName: 'همه جزوه‌ها', type: 'pdf', title: 'جزوه جدید', pdfUrl, pages: 1, kind: 'PDF', ready: 0, currentPage: 0, bookmarks: [], paragraphs: [{ id: 'p_new', text: '', excerpt: false, marks: [] }] });
+            renderNotes();
+            openReader(id, false);
+            setTimeout(() => {
+                const tEl = document.querySelector('.zr-h-title');
+                if (tEl) {
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.className = 'inline-rename-inp';
+                    input.value = 'جزوه جدید';
+                    tEl.replaceWith(input);
+                    input.focus();
+                    input.select();
+                    const commit = () => {
+                        const n = NOTES.find(x => x.id === id);
+                        if (n) n.title = input.value.trim() || 'جزوه جدید';
+                        const div = document.createElement('div');
+                        div.className = 'zr-h-title';
+                        div.textContent = n ? n.title : 'جزوه جدید';
+                        input.replaceWith(div);
+                        renderNotes();
+                    };
+                    input.onblur = commit;
+                    input.onkeydown = ev => { if (ev.key === 'Enter') input.blur(); };
+                }
+            }, 380);
+        };
+        inp.click();
     };
     $('popTextBtn').onclick = () => {
         toggleAddPopover(false);
         const id = 'n_txt_' + Date.now();
-        NOTES.unshift({ id, courseId: 'c3', courseName: 'فقه و اصول', type: 'text', title: 'یادداشت متنی جدید', pages: 1, kind: 'متنی', ready: 0, currentPage: 0, bookmarks: [], paragraphs: [{ id: 'pt_new', text: 'متن جزوه را اینجا بنویسید و سپس وارد ژرفا شوید.', excerpt: false, marks: [] }] });
+        NOTES.unshift({ id, courseId: 'all', courseName: 'همه جزوه‌ها', type: 'text', title: 'جزوه جدید', pages: 1, kind: 'متنی', ready: 0, currentPage: 0, bookmarks: [], paragraphs: [{ id: 'pt_new', text: 'متن جزوه را اینجا بنویسید و سپس وارد ژرفا شوید.', excerpt: false, marks: [] }] });
         renderNotes(); openReader(id, false);
     };
     $('popCatBtn').onclick = () => {

@@ -19,11 +19,26 @@ export function syncSimUI() {
 export function applyFont(f) {
     state.font = f;
     document.documentElement.setAttribute('data-font', f);
+    const map = {
+        estedad: "'Estedad Variable', 'Estedad', 'Vazirmatn', system-ui, sans-serif",
+        dastkhat: "'Dastkhat', 'Estedad', 'Vazirmatn', system-ui, sans-serif",
+        vazirmatn: "'Vazirmatn', system-ui, -apple-system, Tahoma, sans-serif"
+    };
+    if (map[f]) document.documentElement.style.setProperty('--font-app', map[f]);
+    try { localStorage.setItem('vijar_font_v1', f); } catch { /* ignore */ }
 }
 
 export function applyTheme(t) {
     state.theme = t;
     document.documentElement.setAttribute('data-theme', t);
+    const themeColors = {
+        'lapis-dark': '#091020',
+        'lapis-light': '#eef2f9',
+        'paper': '#f4eee3',
+        'carbon': '#121318'
+    };
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && themeColors[t]) meta.setAttribute('content', themeColors[t]);
     document.querySelectorAll('[data-theme]').forEach(b => {
         if (b.classList.contains('sim-btn')) b.classList.toggle('active', b.dataset.theme === t);
     });
@@ -41,12 +56,12 @@ export function openAddSheet() {
     $('addInkBtn').onclick = openInkStudio;
     $('addPdfBtn').onclick = () => {
         const id = 'n_pdf_' + Date.now();
-        NOTES.unshift({ id, courseId: 'c2', courseName: 'ادبیات عرب', type: 'pdf', title: 'جزوه PDF جدید استاد', pages: 6, kind: 'PDF', ready: 0, currentPage: 0, bookmarks: [], paragraphs: [{ id: 'p_new', text: 'متن استخراج‌شده از فایل PDF تایپی.', excerpt: false, marks: [] }] });
+        NOTES.unshift({ id, courseId: 'all', courseName: 'همه جزوه‌ها', type: 'pdf', title: 'جزوه جدید', pages: 1, kind: 'PDF', ready: 0, currentPage: 0, bookmarks: [], paragraphs: [{ id: 'p_new', text: '', excerpt: false, marks: [] }] });
         closeSheet(); renderNotes(); openReader(id, false);
     };
     $('addTextBtn').onclick = () => {
         const id = 'n_txt_' + Date.now();
-        NOTES.unshift({ id, courseId: 'c3', courseName: 'فقه و اصول', type: 'text', title: 'یادداشت متنی جدید', pages: 1, kind: 'متنی', ready: 0, currentPage: 0, bookmarks: [], paragraphs: [{ id: 'pt_new', text: 'متن جزوه را اینجا بنویسید و سپس وارد ژرفا شوید.', excerpt: false, marks: [] }] });
+        NOTES.unshift({ id, courseId: 'all', courseName: 'همه جزوه‌ها', type: 'text', title: 'جزوه جدید', pages: 1, kind: 'متنی', ready: 0, currentPage: 0, bookmarks: [], paragraphs: [{ id: 'pt_new', text: 'متن جزوه را اینجا بنویسید و سپس وارد ژرفا شوید.', excerpt: false, marks: [] }] });
         closeSheet(); renderNotes(); openReader(id, false);
     };
 }
@@ -62,8 +77,13 @@ export function openInkStudio() {
             آپلود عکس واقعی از گوشی / سیستم
             <input type="file" accept="image/*" id="inkFileInp" style="display:none;">
         </label>
-        <div style="border-radius:14px; overflow:hidden; border:1px solid var(--border-strong); background:var(--bg-base); max-height:210px; display:flex; justify-content:center;">
-            <canvas id="studioCanvas" style="max-width:100%; max-height:210px; object-fit:contain;"></canvas>
+        <div style="border-radius:14px; overflow:hidden; border:1px solid var(--border-strong); background:var(--bg-base); max-height:220px; display:flex; justify-content:center; position:relative;">
+            <canvas id="studioCanvas" style="max-width:100%; max-height:220px; object-fit:contain;"></canvas>
+            <canvas id="studioCropOverlay" style="position:absolute; inset:0; width:100%; height:100%; touch-action:none;"></canvas>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--text-muted);">
+            <span>۴ گوشه قاب آبی را بکش تا دقیق کراپ شود</span>
+            <button type="button" class="link-btn" id="studioCropApplyBtn">اعمال کراپ</button>
         </div>
         <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
             <button type="button" class="btn btn-primary" data-im="ink" style="height:36px; font-size:11px;">جوهر شفاف</button>
@@ -78,6 +98,77 @@ export function openInkStudio() {
     `);
     const draw = () => applyInkFilter($('studioCanvas'), srcImg, mode, thresh, state.theme);
     draw();
+
+    // ابزار کراپ ۴ گوشه قابل کشیدن
+    const ov = $('studioCropOverlay');
+    const pts = [
+        { x: 0.08, y: 0.08 },
+        { x: 0.92, y: 0.08 },
+        { x: 0.92, y: 0.92 },
+        { x: 0.08, y: 0.92 }
+    ];
+    let dragIdx = -1;
+    const drawCrop = () => {
+        if (!ov) return;
+        const r = ov.getBoundingClientRect();
+        ov.width = Math.max(1, Math.round(r.width));
+        ov.height = Math.max(1, Math.round(r.height));
+        const ctx = ov.getContext('2d');
+        ctx.clearRect(0, 0, ov.width, ov.height);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+            const px = p.x * ov.width, py = p.y * ov.height;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+        ctx.fill();
+        ctx.stroke();
+        pts.forEach(p => {
+            const px = p.x * ov.width, py = p.y * ov.height;
+            ctx.beginPath();
+            ctx.arc(px, py, 8, 0, Math.PI * 2);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#fff';
+            ctx.stroke();
+        });
+    };
+    requestAnimationFrame(drawCrop);
+    ov.onpointerdown = e => {
+        const r = ov.getBoundingClientRect();
+        const nx = (e.clientX - r.left) / r.width;
+        const ny = (e.clientY - r.top) / r.height;
+        dragIdx = pts.findIndex(p => Math.hypot(p.x - nx, p.y - ny) < 0.12);
+        if (dragIdx >= 0) ov.setPointerCapture(e.pointerId);
+    };
+    ov.onpointermove = e => {
+        if (dragIdx < 0) return;
+        const r = ov.getBoundingClientRect();
+        pts[dragIdx].x = Math.max(0.02, Math.min(0.98, (e.clientX - r.left) / r.width));
+        pts[dragIdx].y = Math.max(0.02, Math.min(0.98, (e.clientY - r.top) / r.height));
+        drawCrop();
+    };
+    ov.onpointerup = () => { dragIdx = -1; };
+    $('studioCropApplyBtn').onclick = () => {
+        const sw = srcImg.width || 640, sh = srcImg.height || 800;
+        const minX = Math.max(0, Math.floor(Math.min(...pts.map(p => p.x)) * sw));
+        const minY = Math.max(0, Math.floor(Math.min(...pts.map(p => p.y)) * sh));
+        const maxX = Math.min(sw, Math.ceil(Math.max(...pts.map(p => p.x)) * sw));
+        const maxY = Math.min(sh, Math.ceil(Math.max(...pts.map(p => p.y)) * sh));
+        const cw = Math.max(40, maxX - minX), ch = Math.max(40, maxY - minY);
+        const cropped = document.createElement('canvas');
+        cropped.width = cw; cropped.height = ch;
+        cropped.getContext('2d').drawImage(srcImg, minX, minY, cw, ch, 0, 0, cw, ch);
+        srcImg = cropped;
+        pts[0] = { x: 0.04, y: 0.04 }; pts[1] = { x: 0.96, y: 0.04 };
+        pts[2] = { x: 0.96, y: 0.96 }; pts[3] = { x: 0.04, y: 0.96 };
+        draw(); drawCrop();
+        showToast('برش ۴ گوشه اعمال شد');
+    };
 
     $('inkFileInp').onchange = e => {
         const f = e.target.files[0]; if (!f) return;
@@ -97,7 +188,7 @@ export function openInkStudio() {
         const k = 'hw_' + Date.now();
         rawCanvases[k] = srcImg;
         const id = 'n_hw_' + Date.now();
-        NOTES.unshift({ id, courseId: 'c1', courseName: 'صرف و نحو', type: 'handwritten', title: 'جزوه اسکن‌شده (جوهر شفاف)', pages: 1, kind: 'دست‌نویس', ready: 20, inkMode: mode, inkThreshold: thresh, currentPage: 0, bookmarks: [], pageKeys: [k], occlusions: [] });
+        NOTES.unshift({ id, courseId: 'all', courseName: 'همه جزوه‌ها', type: 'handwritten', title: 'جزوه جدید', pages: 1, kind: 'دست‌نویس', ready: 0, inkMode: mode, inkThreshold: thresh, currentPage: 0, bookmarks: [], pageKeys: [k], occlusions: [] });
         closeSheet(); renderNotes(); openReader(id, true);
         showToast('جزوه کاغذی ذخیره شد');
     };

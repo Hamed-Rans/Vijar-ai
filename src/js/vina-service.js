@@ -1,6 +1,50 @@
-/* سرویس ماژولار «وینا» و OCR — بدون کلید API در کلاینت
-   آماده اتصال به آدرس Cloudflare Worker با حالت Mock آفلاین */
-const WORKER_ENDPOINT = ''; // مثال آینده: 'https://vijar-vina.your-subdomain.workers.dev'
+/* سرویس ماژولار «سُها»، «محک» و OCR — بدون کلید API در کلاینت
+   متصل به Cloudflare Worker امن با چرخش ۳ کلید و محدودیت مصرف */
+const WORKER_ENDPOINT = ''; // پس از deploy کلادفلر، آدرس را اینجا قرار دهید
+
+function getDeviceId() {
+    const key = 'vijar_device_id_v1';
+    try {
+        let id = localStorage.getItem(key);
+        if (!id) {
+            id = `vj_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+            localStorage.setItem(key, id);
+        }
+        return id;
+    } catch {
+        return 'vj_ephemeral';
+    }
+}
+
+function saveQuota(scope, quota) {
+    if (!quota) return;
+    try {
+        const key = 'vijar_quota_v1';
+        const cur = JSON.parse(localStorage.getItem(key) || '{}');
+        cur[scope] = { remaining: quota.remaining, limit: quota.limit, windowHours: quota.windowHours || 6 };
+        localStorage.setItem(key, JSON.stringify(cur));
+    } catch { /* ignore */ }
+}
+
+async function postWorker(path, body) {
+    const res = await fetch(`${WORKER_ENDPOINT}${path}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Device-Id': getDeviceId()
+        },
+        body: JSON.stringify(body)
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        const err = new Error(json.message || json.error || 'worker_error');
+        err.status = res.status;
+        err.retryAfterSec = json.retryAfterSec;
+        throw err;
+    }
+    if (json.quota) saveQuota(path.replace('/', ''), json.quota);
+    return json;
+}
 
 let _uidSeq = 0;
 
@@ -25,19 +69,13 @@ export function vinaSVG(size = 22, thinking = false) {
         </svg>`;
 }
 
-export async function askVinaService({ prompt, contextText = '', mode = 'zharfa', imageDataUrl = null }) {
+export async function askSohaService({ prompt, contextText = '', mode = 'zharfa', imageDataUrl = null }) {
     if (WORKER_ENDPOINT) {
-        const res = await fetch(`${WORKER_ENDPOINT}/vina`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prompt, contextText, mode, imageDataUrl })
-        });
-        if (!res.ok) throw new Error('worker_error');
-        const json = await res.json();
+        const json = await postWorker('/soha', { prompt, contextText, mode, imageDataUrl });
         return String(json.reply || '');
     }
 
-    await new Promise(r => setTimeout(r, 620));
+    await new Promise(r => setTimeout(r, 550));
 
     if (prompt.includes('مثال')) {
         return 'مثال ساده: اگر عبارتی را بتوان با «درست است یا نادرست» سنجید، نکته خبری/تعریفی است. برای تسلط سریع، یک مثال از تجربه روزانه خودت کنارش بنویس.';
@@ -47,26 +85,36 @@ export async function askVinaService({ prompt, contextText = '', mode = 'zharfa'
     }
     if (prompt.includes('خلاصه') || prompt.includes('چکیده')) {
         const preview = contextText ? contextText.slice(0, 72) : 'این بخش';
-        return `خلاصه سریع: محور اصلی «${preview}${contextText.length > 72 ? '...' : ''}» روی تفکیک تعریف و کاربرد امتحانی است.`;
+        return `خلاصه سریع سُها: محور اصلی «${preview}${contextText.length > 72 ? '...' : ''}» روی تفکیک تعریف و کاربرد امتحانی است.`;
     }
     if (imageDataUrl) {
         return 'بر اساس برش انتخاب‌شده از دست‌نویس، این قسمت یک قاعده کلیدی است. پیشنهاد می‌کنم با ابزار «محک» آن را به صف مرور آفلاین اضافه کنی.';
     }
-    return `توضیح وینا برای «${prompt}»: تمرکز اصلی این بخش روی فهم ساختار و مثال‌های کلیدی همین پاراگراف است تا برای مرور شب امتحان سبک‌تر شود.`;
+    return `توضیح سُها برای «${prompt}»: تمرکز اصلی این بخش روی فهم ساختار و مثال‌های کلیدی همین پاراگراف است تا برای مرور شب امتحان سبک‌تر شود.`;
+}
+
+export const askVinaService = askSohaService;
+
+export async function generateMahakQuestionService({ text = '', imageDataUrl = null }) {
+    if (WORKER_ENDPOINT) {
+        return postWorker('/mahak', { text, imageDataUrl });
+    }
+
+    await new Promise(r => setTimeout(r, 520));
+    const snippet = text ? text.slice(0, 46) : 'این نکته';
+    return {
+        question: `نکته اصلی بخش «${snippet}${text.length > 46 ? '...' : ''}» را به زبان خودت توضیح بده.`,
+        highlight: snippet,
+        hint: 'روی تعریف و تفاوت کلیدی این بخش تمرکز کن.'
+    };
 }
 
 export async function runOcrService(imageDataUrl) {
     if (WORKER_ENDPOINT) {
-        const res = await fetch(`${WORKER_ENDPOINT}/ocr`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ imageDataUrl })
-        });
-        if (!res.ok) throw new Error('ocr_error');
-        return res.json();
+        return postWorker('/ocr', { imageDataUrl });
     }
 
-    await new Promise(r => setTimeout(r, 550));
+    await new Promise(r => setTimeout(r, 520));
     return {
         text: 'ملاک اصلی یادگیری عمیق، [?تفکیک?] مفاهیم کلیدی و [?مرور?] فعال با فاصله زمانی [?مناسب?] است.'
     };

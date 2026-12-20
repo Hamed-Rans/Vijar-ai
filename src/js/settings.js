@@ -23,16 +23,71 @@ const THEME_META = {
 function defaultPrefs() {
     return {
         name: 'حامد',
-        major: 'زبان و ادبیات عربی',
+        major: 'علوم انسانی',
         avatarIdx: 0,
-        fontSize: 'md',
+        fontSizePx: 14.5,
+        readingMode: 'scroll', // 'scroll' | 'slide'
+        autoSave: true,
+        lowPerf: false,
         inkFilter: 'ink',
         wakeLock: true,
         haptics: true,
         backupDaysAgo: 0,
-        vinaTone: 'exam',
-        anonMajorShare: true
+        vinaTone: 'exam'
     };
+}
+
+let _wakeLockObj = null;
+async function applyWakeLock(enabled) {
+    try {
+        if (enabled && 'wakeLock' in navigator) {
+            _wakeLockObj = await navigator.wakeLock.request('screen');
+        } else if (_wakeLockObj) {
+            await _wakeLockObj.release();
+            _wakeLockObj = null;
+        }
+    } catch { /* ignore */ }
+}
+
+export function getVijarPrefs() {
+    return prefs;
+}
+
+function getLiveQuota() {
+    try {
+        const raw = localStorage.getItem('vijar_quota_v1');
+        if (raw) return JSON.parse(raw);
+    } catch { /* ignore */ }
+    return {
+        soha: { remaining: 12, limit: 12, windowHours: 6 },
+        mahak: { remaining: 10, limit: 10, windowHours: 6 },
+        ocr: { remaining: 6, limit: 6, windowHours: 6 }
+    };
+}
+
+function positionSlidingSeg(segEl) {
+    if (!segEl) return;
+    const pill = segEl.querySelector('.st-seg-pill');
+    const active = segEl.querySelector('.st-seg-btn.active');
+    if (!pill || !active) return;
+    pill.style.left = `${active.offsetLeft}px`;
+    pill.style.width = `${active.offsetWidth}px`;
+}
+
+function calcStorageBreakdown() {
+    const textBytes = NOTES.filter(n => n.type !== 'handwritten' && n.type !== 'pdf').reduce((s, n) => s + JSON.stringify(n).length, 0);
+    const imgBytes = NOTES.filter(n => n.type === 'handwritten').reduce((s, n) => s + JSON.stringify(n).length, 0) + (localStorage.getItem('vijar_hw_cache')?.length || 0);
+    const pdfBytes = NOTES.filter(n => n.type === 'pdf').reduce((s, n) => s + JSON.stringify(n).length, 0);
+    let lsBytes = 0;
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            lsBytes += (k.length + (localStorage.getItem(k)?.length || 0));
+        }
+    } catch { /* ignore */ }
+    const total = Math.max(1, textBytes + imgBytes + pdfBytes + lsBytes);
+    const fmt = b => b >= 1048576 ? `${toFa((b / 1048576).toFixed(1))} MB` : `${toFa((b / 1024).toFixed(1))} KB`;
+    return { textBytes, imgBytes, pdfBytes, lsBytes, total, fmt };
 }
 
 let prefs = (() => {
@@ -122,8 +177,8 @@ function updateHeader() {
     if (!titleEl || !badgeEl) return;
     if (!activeSub) {
         titleEl.textContent = 'تنظیمات';
-        badgeEl.className = 'st-h-badge';
-        badgeEl.innerHTML = `<span class="st-offline-dot"></span>آفلاین‌محور`;
+        badgeEl.className = 'hidden';
+        badgeEl.innerHTML = '';
     } else if (activeSub === 'appearance') {
         titleEl.textContent = 'ظاهر و مطالعه';
         badgeEl.className = 'st-h-badge accent';
@@ -133,7 +188,7 @@ function updateHeader() {
         badgeEl.className = 'st-h-badge';
         badgeEl.textContent = `${toFa(NOTES.length)} جزوه`;
     } else if (activeSub === 'vina') {
-        titleEl.textContent = 'وینا و حریم خصوصی';
+        titleEl.textContent = 'سها و حریم خصوصی';
         badgeEl.className = 'st-h-badge accent';
         badgeEl.textContent = state.isPlus ? 'نامحدود' : `${toFa(state.aiQuota)}/۵`;
     } else if (activeSub === 'about') {
@@ -148,10 +203,12 @@ function renderShell() {
     el.innerHTML = `
         <header class="st-header">
             <div class="st-h-right">
-                <button type="button" class="icon-btn" id="stBackBtn" style="width:36px;height:36px;" aria-label="بازگشت">${ICO.back}</button>
+                <button type="button" class="icon-btn" id="stBackBtn" style="width:36px;height:36px;border:none;background:transparent;" aria-label="بازگشت">${ICO.back}</button>
+            </div>
+            <div class="st-h-center-pill">
                 <span class="st-h-title" id="stHeaderTitle">تنظیمات</span>
             </div>
-            <span class="st-h-badge" id="stHeaderBadge"><span class="st-offline-dot"></span>آفلاین‌محور</span>
+            <span class="st-h-badge hidden" id="stHeaderBadge"></span>
         </header>
         <div class="st-viewport">
             <main class="st-page st-page-root" id="stPageRoot"></main>
@@ -199,15 +256,15 @@ function renderRoot() {
                     <button type="button" class="st-major-btn" id="stPickMajor">${esc(prefs.major || 'انتخاب رشته تحصیلی')} ▾</button>
                 </div>
             </div>
-            <button type="button" class="st-plus-strip" id="stOpenPlus">
+            <button type="button" class="st-plus-strip" id="stOpenSupport">
                 <div class="st-plus-left">
-                    <span class="st-crown-box">${ICO.crown}</span>
+                    <span class="st-crown-box" style="background:linear-gradient(135deg,#38bdf8,#2563eb);color:#fff;">♥</span>
                     <div>
-                        <div style="font-size:12px;font-weight:800;color:var(--st-plus);">ویژار پلاس</div>
-                        <div style="font-size:10px;color:var(--text-muted);">${state.isPlus ? 'دسترسی کامل شب امتحان فعال' : `سهمیه وینا: ${toFa(state.aiQuota)} از ۵ امروز`}</div>
+                        <div style="font-size:12px;font-weight:800;color:var(--accent);">حمایت از ویژار</div>
+                        <div style="font-size:10px;color:var(--text-muted);">با تماشای یک تبلیغ کوتاه از ما حمایت کنید</div>
                     </div>
                 </div>
-                <span class="st-plus-cta">${state.isPlus ? 'مدیریت' : 'مشاهده'}</span>
+                <span class="st-plus-cta" style="background:var(--accent-soft);color:var(--accent);border:1px solid rgba(56,189,248,0.34);">تماشا</span>
             </button>
         </section>
 
@@ -222,7 +279,7 @@ function renderRoot() {
                 <div class="st-end"><span class="st-val-pill">${toFa(NOTES.length)} جزوه</span>${ICO.chev}</div>
             </button>
             <button type="button" class="st-nav-row" data-sub="vina">
-                <div class="st-lead"><span class="st-ico indigo">${ICO.sparkle}</span><div class="st-txt"><div class="st-title">وینا و حریم خصوصی</div><div class="st-sub">لحن پاسخ‌ها و سهمیه روزانه</div></div></div>
+                <div class="st-lead"><span class="st-ico indigo">${ICO.sparkle}</span><div class="st-txt"><div class="st-title">سها و حریم خصوصی</div><div class="st-sub">لحن پاسخ‌ها و سهمیه روزانه</div></div></div>
                 <div class="st-end"><span class="st-val-pill">${prefs.vinaTone === 'exam' ? 'شب‌امتحانی' : 'با مثال'}</span>${ICO.chev}</div>
             </button>
         </section>
@@ -236,20 +293,19 @@ function renderRoot() {
         </section>
 
         <footer class="st-footer">
-            <div class="st-footer-logo">ویژار</div>
-            <div class="st-footer-copy">استودیو داهپت • ساخته‌شده برای شب امتحان</div>
+            <div class="st-footer-copy">ساخته شده با 💙 در استودیو داهپت</div>
         </footer>`;
 
     $('stEditProf').onclick = openEditProfileSheet;
     $('stPickMajor').onclick = openMajorSheet;
-    $('stOpenPlus').onclick = openPlusSheet;
+    $('stOpenSupport').onclick = openSupportSheet;
     root.querySelectorAll('[data-sub]').forEach(b => { b.onclick = () => openSub(b.dataset.sub); });
 }
 
 function renderSub() {
     const host = $('stPageSub');
     if (activeSub === 'appearance') {
-        const fontPx = prefs.fontSize === 'sm' ? '12.5px' : prefs.fontSize === 'lg' ? '16px' : '14px';
+        const fontPx = Number(prefs.fontSizePx || 14.5);
         host.innerHTML = `
             <div class="st-group-lbl">پوسته و رنگ مطالعه</div>
             <section class="st-group"><div class="st-row col">
@@ -260,19 +316,28 @@ function renderSub() {
                     <button type="button" class="st-tbtn ${state.theme === 'carbon' ? 'active' : ''}" data-st-th="carbon"><span class="st-torb" style="background:linear-gradient(135deg,#2a2d36,#0c0e12)"></span><span>کربن</span></button>
                 </div>
             </div></section>
-            <div class="st-group-lbl">فونت و اندازه</div>
+            <div class="st-group-lbl">فونت و اندازه دقیق متن</div>
             <section class="st-group"><div class="st-row col">
-                <div class="st-seg">
+                <div class="st-seg" id="stFontSeg">
+                    <div class="st-seg-pill"></div>
                     <button type="button" class="st-seg-btn ${state.font === 'estedad' ? 'active' : ''}" data-st-fn="estedad">استعداد</button>
                     <button type="button" class="st-seg-btn ${state.font === 'dastkhat' ? 'active' : ''}" data-st-fn="dastkhat">دستخط</button>
                     <button type="button" class="st-seg-btn ${state.font === 'vazirmatn' ? 'active' : ''}" data-st-fn="vazirmatn">وزیر</button>
                 </div>
-                <div class="st-seg">
-                    <button type="button" class="st-seg-btn ${prefs.fontSize === 'sm' ? 'active' : ''}" data-st-fs="sm">ریز</button>
-                    <button type="button" class="st-seg-btn ${prefs.fontSize === 'md' ? 'active' : ''}" data-st-fs="md">معمولی</button>
-                    <button type="button" class="st-seg-btn ${prefs.fontSize === 'lg' ? 'active' : ''}" data-st-fs="lg">درشت</button>
+                <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;">
+                    <span>اندازه متن (پیکسل‌به‌پیکسل)</span>
+                    <span id="stFsPxLbl" style="color:var(--accent);">${toFa(fontPx)} px</span>
                 </div>
-                <div class="st-font-prev" style="font-size:${fontPx};">نمونه متن جزوه: هرگاه واو یا یاء متحرک و ماقبل مفتوح باشد، قلب به الف می‌شود.</div>
+                <input type="range" id="stFsSlider" min="12" max="22" step="0.5" value="${fontPx}" style="width:100%;accent-color:var(--accent);">
+                <div class="st-font-prev" id="stFontPrev" style="font-size:${fontPx}px;">نمونه متن جزوه: هرگاه واو یا یاء متحرک و ماقبل مفتوح باشد، قلب به الف می‌شود.</div>
+            </div></section>
+            <div class="st-group-lbl">حالت نمایش صفحات</div>
+            <section class="st-group"><div class="st-row col">
+                <div class="st-seg" id="stReadModeSeg">
+                    <div class="st-seg-pill"></div>
+                    <button type="button" class="st-seg-btn ${prefs.readingMode !== 'slide' ? 'active' : ''}" data-st-rm="scroll">اسکرولی</button>
+                    <button type="button" class="st-seg-btn ${prefs.readingMode === 'slide' ? 'active' : ''}" data-st-rm="slide">اسلایدی (ورق‌زدن)</button>
+                </div>
             </div></section>
             <div class="st-group-lbl">فیلتر پیش‌فرض عکس دست‌نویس</div>
             <section class="st-group"><div class="st-row col">
@@ -282,78 +347,185 @@ function renderSub() {
                     <button type="button" class="st-ink-opt ${prefs.inkFilter === 'orig' ? 'active' : ''}" data-st-if="orig">عکس اصلی</button>
                 </div>
             </div></section>
-            <div class="st-group-lbl">تجربه مطالعه</div>
+            <div class="st-group-lbl">تجربه مطالعه و عملکرد</div>
             <section class="st-group">
+                <div class="st-row"><div class="st-txt"><div class="st-title">ذخیره خودکار جزوه</div><div class="st-sub">تغییرات ویرایشگر خودکار ذخیره شوند</div></div><button type="button" class="st-sw ${prefs.autoSave !== false ? 'on' : ''}" id="stSwAutoSave"></button></div>
+                <div class="st-row"><div class="st-txt"><div class="st-title">حالت سبک (گوشی‌های ضعیف)</div><div class="st-sub">حذف بلر و کاهش انیمیشن‌ها</div></div><button type="button" class="st-sw ${prefs.lowPerf ? 'on' : ''}" id="stSwLowPerf"></button></div>
                 <div class="st-row"><div class="st-txt"><div class="st-title">صفحه روشن بماند</div><div class="st-sub">در حالت ژرفا صفحه خاموش نشود</div></div><button type="button" class="st-sw ${prefs.wakeLock ? 'on' : ''}" id="stSwWake"></button></div>
                 <div class="st-row"><div class="st-txt"><div class="st-title">ویبره لمسی ریز</div><div class="st-sub">بازخورد لمسی در منوها و محک</div></div><button type="button" class="st-sw ${prefs.haptics ? 'on' : ''}" id="stSwHap"></button></div>
             </section>`;
+        requestAnimationFrame(() => {
+            positionSlidingSeg($('stFontSeg'));
+            positionSlidingSeg($('stReadModeSeg'));
+        });
         host.querySelectorAll('[data-st-th]').forEach(b => b.onclick = () => { haptic(); applyTheme(b.dataset.stTh); updateHeader(); renderSub(); });
-        host.querySelectorAll('[data-st-fn]').forEach(b => b.onclick = () => { haptic(); applyFont(b.dataset.stFn); renderSub(); showToast('فونت برنامه تغییر کرد'); });
-        host.querySelectorAll('[data-st-fs]').forEach(b => b.onclick = () => { haptic(); prefs.fontSize = b.dataset.stFs; savePrefs(); renderSub(); });
+        host.querySelectorAll('[data-st-fn]').forEach(b => b.onclick = () => {
+            haptic();
+            applyFont(b.dataset.stFn);
+            host.querySelectorAll('[data-st-fn]').forEach(x => x.classList.toggle('active', x === b));
+            positionSlidingSeg($('stFontSeg'));
+            showToast('فونت برنامه تغییر کرد');
+        });
+        $('stFsSlider').oninput = e => {
+            const v = Number(e.target.value);
+            prefs.fontSizePx = v;
+            savePrefs();
+            $('stFsPxLbl').textContent = `${toFa(v)} px`;
+            $('stFontPrev').style.fontSize = `${v}px`;
+            document.documentElement.style.setProperty('--zr-fs', `${v}px`);
+        };
+        host.querySelectorAll('[data-st-rm]').forEach(b => b.onclick = () => {
+            haptic();
+            prefs.readingMode = b.dataset.stRm;
+            savePrefs();
+            host.querySelectorAll('[data-st-rm]').forEach(x => x.classList.toggle('active', x === b));
+            positionSlidingSeg($('stReadModeSeg'));
+            showToast(prefs.readingMode === 'slide' ? 'حالت اسلایدی فعال شد' : 'حالت اسکرولی فعال شد');
+        });
         host.querySelectorAll('[data-st-if]').forEach(b => b.onclick = () => { haptic(); prefs.inkFilter = b.dataset.stIf; savePrefs(); renderSub(); showToast('فیلتر پیش‌فرض ذخیره شد'); });
-        $('stSwWake').onclick = () => { haptic(); prefs.wakeLock = !prefs.wakeLock; savePrefs(); renderSub(); };
-        $('stSwHap').onclick = () => { prefs.haptics = !prefs.haptics; if (prefs.haptics) haptic(); savePrefs(); renderSub(); };
+        $('stSwAutoSave').onclick = () => { haptic(); prefs.autoSave = prefs.autoSave === false; savePrefs(); $('stSwAutoSave').classList.toggle('on', prefs.autoSave); showToast(prefs.autoSave ? 'ذخیره خودکار روشن شد' : 'ذخیره خودکار خاموش شد'); };
+        $('stSwLowPerf').onclick = () => {
+            haptic();
+            prefs.lowPerf = !prefs.lowPerf;
+            savePrefs();
+            document.documentElement.classList.toggle('low-perf', prefs.lowPerf);
+            $('stSwLowPerf').classList.toggle('on', prefs.lowPerf);
+            showToast(prefs.lowPerf ? 'حالت سبک فعال شد' : 'افکت‌های ظاهری فعال شد');
+        };
+        $('stSwWake').onclick = () => { haptic(); prefs.wakeLock = !prefs.wakeLock; savePrefs(); applyWakeLock(prefs.wakeLock); $('stSwWake').classList.toggle('on', prefs.wakeLock); showToast(prefs.wakeLock ? 'صفحه روشن می‌ماند' : 'مدیریت عادی صفحه فعال شد'); };
+        $('stSwHap').onclick = () => { prefs.haptics = !prefs.haptics; if (prefs.haptics) haptic(); savePrefs(); $('stSwHap').classList.toggle('on', prefs.haptics); showToast(prefs.haptics ? 'ویبره لمسی فعال شد' : 'ویبره لمسی خاموش شد'); };
         return;
     }
 
     if (activeSub === 'backup') {
-        const sizeEst = (JSON.stringify({ COURSES, NOTES }).length / 1024).toFixed(1);
+        const s = calcStorageBreakdown();
+        const pTxt = Math.max(4, Math.round((s.textBytes / s.total) * 100));
+        const pImg = Math.max(4, Math.round((s.imgBytes / s.total) * 100));
+        const pPdf = Math.max(4, Math.round((s.pdfBytes / s.total) * 100));
+        const pSys = Math.max(4, Math.round((s.lsBytes / s.total) * 100));
         host.innerHTML = `
-            <div class="st-group-lbl">پشتیبان‌گیری آفلاین (.vijar)</div>
+            <div class="st-group-lbl">تفکیک حافظه مصرفی</div>
+            <section class="st-group"><div class="st-row col">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;">
+                    <span>کل فضای استفاده‌شده</span>
+                    <span style="color:var(--accent);">${s.fmt(s.total)}</span>
+                </div>
+                <div class="st-bar">
+                    <div style="width:${pTxt}%;background:#38bdf8;"></div>
+                    <div style="width:${pImg}%;background:#fbbf24;"></div>
+                    <div style="width:${pPdf}%;background:#a78bfa;"></div>
+                    <div style="width:${pSys}%;background:#34d399;"></div>
+                </div>
+                <div class="st-storage-legend">
+                    <div class="st-sl-row"><span class="st-sl-lead"><span class="st-sl-dot" style="background:#38bdf8;"></span>جزوه‌های متنی</span><span>${s.fmt(s.textBytes)}</span></div>
+                    <div class="st-sl-row"><span class="st-sl-lead"><span class="st-sl-dot" style="background:#fbbf24;"></span>اسکن و دست‌نویس‌ها</span><span>${s.fmt(s.imgBytes)}</span></div>
+                    <div class="st-sl-row"><span class="st-sl-lead"><span class="st-sl-dot" style="background:#a78bfa;"></span>فایل‌های PDF</span><span>${s.fmt(s.pdfBytes)}</span></div>
+                    <div class="st-sl-row"><span class="st-sl-lead"><span class="st-sl-dot" style="background:#34d399;"></span>تنظیمات و کش محلی</span><span>${s.fmt(s.lsBytes)}</span></div>
+                </div>
+                <button type="button" class="btn" id="stClearCacheBtn" style="height:38px;font-size:12px;">پاک‌سازی حافظه موقت (کش)</button>
+            </div></section>
+            <div class="st-group-lbl">پشتیبان‌گیری و انتقال (.vijar)</div>
             <section class="st-group"><div class="st-row col">
                 <div class="st-backup-box">
-                    <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
-                        <span>${toFa(NOTES.length)} جزوه و ${toFa(COURSES.length)} دسته‌بندی</span>
-                        <span style="color:var(--st-good);">حجم: ${toFa(sizeEst)} KB</span>
-                    </div>
-                    <div style="font-size:11px;color:var(--text-muted);line-height:1.6;">تمام متن‌ها، دسته‌بندی‌ها و تنظیمات شما در یک فایل قابل انتقال ذخیره می‌شوند.</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);line-height:1.7;">فایل بکاپ دقیقاً شامل همان ترتیب دسته‌بندی‌ها و جزوه‌های شماست و هر کاربر دیگری می‌تواند آن را بازیابی کند.</div>
                     <div class="btn-row-2">
-                        <button type="button" class="btn btn-primary" id="stExportBtn">دانلود بکاپ</button>
+                        <button type="button" class="btn btn-primary" id="stExportBtn">شروع بکاپ‌گیری</button>
                         <button type="button" class="btn" id="stImportBtn">بازیابی فایل</button>
                     </div>
                 </div>
             </div></section>`;
         $('stExportBtn').onclick = () => {
             haptic();
-            const payload = { app: 'Vijar', version: 1, exportedAt: new Date().toISOString(), courses: COURSES, notes: NOTES, prefs };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = `vijar-backup-${new Date().toISOString().slice(0, 10)}.vijar`;
-            a.click();
-            prefs.backupDaysAgo = 0; savePrefs();
-            showToast('فایل بکاپ دانلود شد');
+            const btn = $('stExportBtn');
+            btn.disabled = true;
+            btn.textContent = 'در حال آماده‌سازی...';
+            setTimeout(() => {
+                const payload = { app: 'Vijar', version: 2, exportedAt: new Date().toISOString(), courses: COURSES, notes: NOTES, prefs };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `vijar-backup-${new Date().toISOString().slice(0, 10)}.vijar`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                prefs.backupDaysAgo = 0; savePrefs();
+                btn.disabled = false;
+                btn.textContent = 'شروع بکاپ‌گیری';
+                showToast('فایل بکاپ با موفقیت دانلود شد');
+            }, 380);
         };
         $('stImportBtn').onclick = () => ensureRestoreInput().click();
+        $('stClearCacheBtn').onclick = () => {
+            openSheet(`
+                <h3 style="margin:0;font-size:15px;">پاک‌سازی حافظه موقت (کش)</h3>
+                <p style="margin:0;font-size:12px;color:var(--text-muted);line-height:1.8;">فقط فایل‌های موقت و کش مرورگر پاک می‌شوند. <strong>جزوه‌ها و دسته‌بندی‌های شما پاک نمی‌شوند</strong> و سر جایشان می‌مانند.</p>
+                <div class="btn-row-2">
+                    <button type="button" class="btn" id="stCancelCache">انصراف</button>
+                    <button type="button" class="btn btn-primary" id="stConfirmCache">پاک‌سازی کش</button>
+                </div>`);
+            $('stCancelCache').onclick = closeSheet;
+            $('stConfirmCache').onclick = async () => {
+                haptic();
+                try {
+                    if ('caches' in window) {
+                        const keys = await caches.keys();
+                        await Promise.all(keys.map(k => caches.delete(k)));
+                    }
+                    localStorage.removeItem('vijar_hw_cache');
+                } catch { /* ignore */ }
+                closeSheet();
+                renderSub();
+                showToast('حافظه موقت پاک شد • جزوه‌ها سالم هستند');
+            };
+        };
         return;
     }
 
     if (activeSub === 'vina') {
+        const q = getLiveQuota();
+        const mkRow = (label, item, color) => {
+            const pct = item.limit ? Math.min(100, Math.round((item.remaining / item.limit) * 100)) : 0;
+            return `<div class="st-quota-item">
+                <div class="st-quota-head"><span>${label}</span><span style="color:${color};">${toFa(item.remaining)} از ${toFa(item.limit)}</span></div>
+                <div class="st-quota-bar"><div class="st-quota-fill" style="width:${pct}%;background:${color};"></div></div>
+            </div>`;
+        };
         host.innerHTML = `
-            <div class="st-group-lbl">سهمیه و لحن دستیار وینا</div>
-            <section class="st-group">
-                <div class="st-row col">
-                    <div class="st-title">لحن پیش‌فرض پاسخ‌ها</div>
-                    <div class="st-seg">
-                        <button type="button" class="st-seg-btn ${prefs.vinaTone === 'exam' ? 'active' : ''}" data-st-vt="exam">خلاصه و شب‌امتحانی</button>
-                        <button type="button" class="st-seg-btn ${prefs.vinaTone === 'detailed' ? 'active' : ''}" data-st-vt="detailed">توضیحی با مثال</button>
-                    </div>
+            <div class="st-group-lbl">سهمیه داینامیک سُها (هر ۶ ساعت)</div>
+            <section class="st-group"><div class="st-row col">
+                <div class="st-quota-card">
+                    ${mkRow('خلاصه‌سازی و پرسش از سُها', q.soha, '#38bdf8')}
+                    ${mkRow('طراحی سؤال محک', q.mahak, '#a78bfa')}
+                    ${mkRow('استخراج متن دست‌نویس (OCR)', q.ocr, '#fbbf24')}
                 </div>
-                <div class="st-row clickable" id="stSubMajor"><div class="st-txt"><div class="st-title">رشته تحصیلی</div><div class="st-sub">${esc(prefs.major || 'ثبت نشده')}</div></div>${ICO.chev}</div>
-                <div class="st-row"><div class="st-txt"><div class="st-title">ارسال ناشناس رشته</div><div class="st-sub">هیچ جزوه یا عکسی ارسال نمی‌شود</div></div><button type="button" class="st-sw ${prefs.anonMajorShare ? 'on' : ''}" id="stSwAnon"></button></div>
-            </section>`;
-        host.querySelectorAll('[data-st-vt]').forEach(b => b.onclick = () => { haptic(); prefs.vinaTone = b.dataset.stVt; savePrefs(); renderSub(); showToast('لحن وینا ذخیره شد'); });
-        $('stSubMajor').onclick = openMajorSheet;
-        $('stSwAnon').onclick = () => { haptic(); prefs.anonMajorShare = !prefs.anonMajorShare; savePrefs(); renderSub(); };
+                <div style="font-size:10.5px;color:var(--text-muted);line-height:1.6;">اپلیکیشن به‌صورت کامل بدون اینترنت باز می‌شود و فقط هنگام استفاده از هوش مصنوعی سُها نیاز به اتصال اینترنت دارد.</div>
+            </div></section>
+            <div class="st-group-lbl">لحن پاسخ‌های سُها</div>
+            <section class="st-group"><div class="st-row col">
+                <div class="st-seg" id="stToneSeg">
+                    <div class="st-seg-pill"></div>
+                    <button type="button" class="st-seg-btn ${prefs.vinaTone === 'exam' ? 'active' : ''}" data-st-vt="exam">خلاصه و شب‌امتحانی</button>
+                    <button type="button" class="st-seg-btn ${prefs.vinaTone === 'detailed' ? 'active' : ''}" data-st-vt="detailed">توضیحی با مثال</button>
+                </div>
+            </div></section>`;
+        requestAnimationFrame(() => positionSlidingSeg($('stToneSeg')));
+        host.querySelectorAll('[data-st-vt]').forEach(b => b.onclick = () => {
+            haptic(); prefs.vinaTone = b.dataset.stVt; savePrefs();
+            host.querySelectorAll('[data-st-vt]').forEach(x => x.classList.toggle('active', x === b));
+            positionSlidingSeg($('stToneSeg'));
+            showToast('لحن سُها ذخیره شد');
+        });
         return;
     }
 
     if (activeSub === 'about') {
         host.innerHTML = `
             <div class="st-about-card">
-                <div class="st-footer-logo">ویژار</div>
-                <div style="font-size:11px;color:var(--text-muted);font-weight:700;">نسخه ۱.۰.۰ • آفلاین-اول</div>
-                <div style="font-size:11.5px;line-height:1.8;max-width:270px;">دستیار آفلاین مطالعه، تمیزسازی جزوه دست‌نویس و سبک‌سازی حجم شب امتحان.</div>
+                <img src="src/assets/vijar-footer-logo.png" alt="ویژار" class="st-footer-logo-img" style="height:26px;">
+                <div style="font-size:11px;color:var(--text-muted);font-weight:700;">نسخه ۱.۰.۰</div>
+                <div style="font-size:11.5px;line-height:1.8;max-width:270px;">دستیار هوشمند مطالعاتی شما برای مرتب‌سازی، تمیزسازی دست‌نویس و مرور شب امتحان.</div>
             </div>
             <div class="st-group-lbl">پشتیبانی</div>
             <section class="st-group">
@@ -404,33 +576,38 @@ function openEditProfileSheet() {
 }
 
 function openMajorSheet() {
-    const majors = ['زبان و ادبیات عربی', 'علوم انسانی', 'فنی و مهندسی', 'پزشکی و پیراپزشکی', 'حقوق و اقتصاد', 'علوم پایه', 'سایر'];
-    let picked = prefs.major;
+    const majors = ['علوم انسانی', 'فنی و مهندسی', 'علوم پایه', 'پزشکی و پیراپزشکی', 'حقوق و مدیریت', 'هنر و معماری', 'سایر'];
+    const isCustom = prefs.major && !majors.includes(prefs.major);
+    let picked = isCustom ? 'سایر' : (prefs.major || 'علوم انسانی');
     openSheet(`
         <h3 style="margin:0;font-size:15px;">انتخاب رشته تحصیلی</h3>
         <div class="st-major-grid">${majors.map(m => `<button type="button" class="st-mpill ${picked === m ? 'selected' : ''}" data-mj="${esc(m)}">${esc(m)}</button>`).join('')}</div>
+        <div id="stCustomMajorWrap" class="${picked === 'سایر' ? '' : 'hidden'}">
+            <input type="text" class="field" id="stCustomMajorInp" value="${isCustom ? esc(prefs.major) : ''}" placeholder="نام رشته خود را بنویسید...">
+        </div>
+        <div style="font-size:10.5px;color:var(--text-muted);line-height:1.6;">رشته شما فقط برای بهبود برنامه و آپدیت‌های بعدی استفاده می‌شود.</div>
         <button type="button" class="btn btn-primary" id="stSaveMajor">ثبت</button>`);
     $('sheetPanel').querySelectorAll('[data-mj]').forEach(b => b.onclick = () => {
         picked = b.dataset.mj;
         $('sheetPanel').querySelectorAll('[data-mj]').forEach(x => x.classList.toggle('selected', x === b));
+        $('stCustomMajorWrap').classList.toggle('hidden', picked !== 'سایر');
     });
-    $('stSaveMajor').onclick = () => { prefs.major = picked; savePrefs(); closeSheet(); renderRoot(); if (activeSub) renderSub(); showToast('رشته ثبت شد'); };
+    $('stSaveMajor').onclick = () => {
+        const finalMajor = picked === 'سایر' ? ($('stCustomMajorInp').value.trim() || 'سایر') : picked;
+        prefs.major = finalMajor;
+        savePrefs();
+        closeSheet();
+        renderRoot();
+        showToast('رشته ثبت شد');
+    };
 }
 
-function openPlusSheet() {
-    let plan = 'exam';
-    const draw = () => {
-        openSheet(`
-            <h3 style="margin:0;font-size:16px;color:var(--amber);">ویژار پلاس</h3>
-            <div class="st-plan-grid">
-                <button type="button" class="st-plan-card ${plan === 'exam' ? 'active' : ''}" data-pl="exam"><strong style="font-size:13px;">بسته شب امتحان</strong><span style="font-size:11px;color:var(--text-muted);">۳۰ روزه</span></button>
-                <button type="button" class="st-plan-card ${plan === 'term' ? 'active' : ''}" data-pl="term"><strong style="font-size:13px;">بسته یک ترم</strong><span style="font-size:11px;color:var(--text-muted);">۴ ماهه</span></button>
-            </div>
-            <button type="button" class="btn btn-primary" id="stTogglePlus">${state.isPlus ? 'بازگشت به حالت رایگان' : 'فعال‌سازی تستی پلاس'}</button>`);
-        $('sheetPanel').querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { plan = b.dataset.pl; draw(); });
-        $('stTogglePlus').onclick = () => { state.isPlus = !state.isPlus; syncSimUI(); closeSheet(); renderRoot(); updateHeader(); showToast(state.isPlus ? 'ویژار پلاس فعال شد' : 'حالت رایگان فعال شد'); };
-    };
-    draw();
+function openSupportSheet() {
+    openSheet(`
+        <h3 style="margin:0;font-size:15.5px;color:var(--accent);">حمایت از ویژار</h3>
+        <p style="margin:0;font-size:12px;color:var(--text-muted);line-height:1.8;">ویژار با عشق و رایگان ساخته شده. با تماشای یک تبلیغ کوتاه می‌توانید به توسعه و سرپا ماندن سرورهای سُها کمک کنید.</p>
+        <button type="button" class="btn btn-primary" id="stWatchAdBtn">تماشای تبلیغ حمایتی</button>`);
+    $('stWatchAdBtn').onclick = () => { closeSheet(); showToast('ممنون از حمایت گرم تو!'); };
 }
 
 function openRestoreChoiceSheet(fileName, parsed) {

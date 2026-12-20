@@ -229,6 +229,9 @@ function renderCourseDetail(root) {
     const cc = mData.cards.filter(k => k.courseId === c.id);
     const cDone = cc.filter(isMastered).length;
 
+    root.classList.remove('m-root-enter', 'm-course-enter');
+    void root.offsetWidth;
+    root.classList.add('m-course-enter');
     root.innerHTML = `
         <div class="m-back-row">
             <button type="button" class="icon-btn" style="width:34px;height:34px;" id="mBackCourseBtn" aria-label="برگشت">
@@ -267,7 +270,16 @@ function renderCourseDetail(root) {
                 </div>`;
         }).join('')}`;
 
-    $('mBackCourseBtn').onclick = () => { mState.selectedCourseId = null; renderMahak(); };
+    $('mBackCourseBtn').onclick = () => {
+        mState.selectedCourseId = null;
+        renderMahak();
+        const r = $('mahakRoot');
+        if (r) {
+            r.classList.remove('m-course-enter', 'm-root-enter');
+            void r.offsetWidth;
+            r.classList.add('m-root-enter');
+        }
+    };
     root.querySelectorAll('[data-mrun]').forEach(b => b.onclick = () => {
         const due = mData.cards.filter(k => k.noteId === b.dataset.mrun && !isMastered(k));
         startSession(due);
@@ -282,17 +294,28 @@ function startSession(cards) {
     mState.sessionHintOpen = false;
     mState.sessionUserAnswer = '';
     mState.sessionStats = { know: 0, unsure: 0, forgot: 0, newlyMastered: 0 };
+    const sessionEl = $('screenMahakSession');
+    const mahakEl = $('screenMahak');
     $('mainHeader').classList.add('hidden');
     $('bottomNav').classList.add('hidden');
-    $('screenMahakSession').classList.remove('hidden');
+    sessionEl.classList.remove('hidden', 'mahak-open');
     renderSession();
+    void sessionEl.offsetHeight;
+    mahakEl.classList.add('reader-under');
+    sessionEl.classList.add('mahak-open');
 }
 
 function closeSession() {
-    $('screenMahakSession').classList.add('hidden');
+    const sessionEl = $('screenMahakSession');
+    const mahakEl = $('screenMahak');
+    sessionEl.classList.remove('mahak-open');
+    mahakEl.classList.remove('reader-under');
     $('mainHeader').classList.remove('hidden');
     $('bottomNav').classList.remove('hidden');
     renderMahak();
+    setTimeout(() => {
+        if (!sessionEl.classList.contains('mahak-open')) sessionEl.classList.add('hidden');
+    }, 380);
 }
 
 function rateCard(choice) {
@@ -487,7 +510,7 @@ export function renderMahak() {
                 <div class="aq-sub">تبدیل یک‌باره به سؤال مفهومی • ذخیره دائمی آفلاین</div>
             </div>
             <button type="button" class="aq-btn" id="mGenAiBtn" ${mState.generatingAI ? 'disabled' : ''}>
-                ${mState.generatingAI ? `<span class="m-spinner"></span> در حال ساخت...` : `ساخت با AI`}
+                ${mState.generatingAI ? `<span class="m-spinner"></span> در حال طراحی...` : `طراحی با سُها`}
             </button>
         </section>` : '';
 

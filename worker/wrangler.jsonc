@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vijar-soha-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-21",
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "GEMINI_MODEL": "gemini-2.5-flash",
+    "ALLOWED_ORIGIN": "*",
+    "RATE_WINDOW_HOURS": "6",
+    "LIMIT_SOHA": "12",
+    "LIMIT_MAHAK": "10",
+    "LIMIT_OCR": "6"
+  }
+  // برای محدودیت دقیق و پایدار در تمام سرورهای کلادفلر، یک KV بسازید و آن را از کامنت خارج کنید:
+  // "kv_namespaces": [
+  //   { "binding": "RATE_LIMIT_KV", "id": "YOUR_KV_NAMESPACE_ID" }
+  // ]
+}
