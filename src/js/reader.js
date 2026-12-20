@@ -456,6 +456,14 @@ export async function openReader(noteId, startZharfa = false) {
 export function closeReader() {
     hideAskSohaPill();
     clearInterval(zr.timerInterval);
+    zr.activeEditFormats.clear();
+    _armedSelectionRange = null;
+    _lastReaderSelectionRange = null;
+    _selectionToolPointerDown = false;
+    clearTimeout(_selectionApplyTimer);
+    cancelAnimationFrame(_selectionApplyRAF);
+    _selectionApplyTimer = null;
+    _selectionApplyRAF = null;
     zr.mode = 'edit';
     zr.hasTimer = false;
     zr.lockActive = false;
@@ -765,12 +773,7 @@ export function renderReader() {
                 <button type="button" class="zr-icon-btn" style="width:34px;height:34px;" id="zrBackBtn" aria-label="بازگشت">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M9 18l6-6-6-6"/></svg>
                 </button>
-                <div class="zr-h-meta">
-                    <div class="zr-h-title">${esc(note.title)}</div>
-                    <div class="zr-h-saved"><span class="zr-saved-dot"></span>ذخیره آفلاین</div>
-                </div>
             </div>
-            <button type="button" class="zr-enter-btn" id="zrEnterBtn">ورود به ژرفا</button>
         </header>` : `
         <header class="zr-header">
             <button type="button" class="zr-icon-btn" id="zrExitBtn" aria-label="خروج از ژرفا">
@@ -1430,7 +1433,18 @@ function handleEditTool(t) {
         openSheet(`<h3 style="margin:0;font-size:15px;">تصویر دست‌نویس</h3><button type="button" class="btn btn-primary" id="zrUpBtn">انتخاب عکس واقعی</button><button type="button" class="btn" id="zrHwBtn">نمایش نمونه دست‌نویس</button>`);
         $('zrUpBtn').onclick = () => { closeSheet(); ensureUploadInput().click(); };
         $('zrHwBtn').onclick = () => { closeSheet(); zr.noteType = 'image'; renderReader(); };
+        return;
     }
+
+    clearTimeout(_selectionApplyTimer);
+    cancelAnimationFrame(_selectionApplyRAF);
+    _selectionApplyTimer = null;
+    _selectionApplyRAF = null;
+    _armedSelectionRange = null;
+    _lastReaderSelectionRange = null;
+    _selectionToolPointerDown = false;
+    _selectionGestureActive = false;
+    updateEditToolButtons();
 }
 
 function openVinaSheet(ctx = {}) {
