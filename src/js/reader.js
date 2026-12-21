@@ -768,6 +768,7 @@ export function renderReader() {
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M9 18l6-6-6-6"/></svg>
                 </button>
             </div>
+            <button type="button" class="zharfa-btn zr-enter-btn" id="zrEnterBtn">ورود به ژرفا</button>
         </header>` : `
         <header class="zr-header">
             <button type="button" class="zr-icon-btn" id="zrExitBtn" aria-label="خروج از ژرفا">
@@ -1005,7 +1006,7 @@ function bindSubPillAndTools() {
 function bindEvents(isEdit) {
     if (isEdit) {
         $('zrBackBtn').onclick = closeReader;
-        $('zrEnterBtn').onclick = openPrepSheet;
+        if ($('zrEnterBtn')) $('zrEnterBtn').onclick = openPrepSheet;
     } else {
         $('zrExitBtn').onclick = () => {
             if (zr.lockActive) openHoldOverlay();
