@@ -457,13 +457,7 @@ export function closeReader() {
     hideAskSohaPill();
     clearInterval(zr.timerInterval);
     zr.activeEditFormats.clear();
-    _armedSelectionRange = null;
-    _lastReaderSelectionRange = null;
-    _selectionToolPointerDown = false;
-    clearTimeout(_selectionApplyTimer);
-    cancelAnimationFrame(_selectionApplyRAF);
-    _selectionApplyTimer = null;
-    _selectionApplyRAF = null;
+    _savedSelInfo = null;
     zr.mode = 'edit';
     zr.hasTimer = false;
     zr.lockActive = false;
@@ -1163,13 +1157,31 @@ function renderTextNote() {
 
             if (zr.zTool === 'marker') {
                 const cls = zr.markerColor === 'gold' ? 'hl-gold' : 'hl-coral';
-                if (zr.markerColor === 'gold') blk.gold = true;
-                else blk.coral = true;
-                zr.sessionStats.highlights++;
-                wrapRangeAnimated(range, editable, blk, cls);
-                updateNoteProgress();
-                sel.removeAllRanges();
-                showToast(zr.markerColor === 'gold' ? 'هایلایت طلایی ثبت شد' : 'هایلایت گُنگ ثبت شد');
+                const anc = range.commonAncestorContainer.nodeType === 1
+                    ? range.commonAncestorContainer
+                    : range.commonAncestorContainer.parentElement;
+                const existingHl = anc?.closest?.(`.${cls}`);
+                if (existingHl) {
+                    const parent = existingHl.parentNode;
+                    while (existingHl.firstChild) parent.insertBefore(existingHl.firstChild, existingHl);
+                    parent.removeChild(existingHl);
+                    blk.html = editable.innerHTML;
+                    blk.text = editable.textContent;
+                    blk.gold = Boolean(editable.querySelector('.hl-gold'));
+                    blk.coral = Boolean(editable.querySelector('.hl-coral'));
+                    persistNote();
+                    updateNoteProgress();
+                    sel.removeAllRanges();
+                    showToast('هایلایت برداشته شد');
+                } else {
+                    if (zr.markerColor === 'gold') blk.gold = true;
+                    else blk.coral = true;
+                    zr.sessionStats.highlights++;
+                    wrapRangeAnimated(range, editable, blk, cls);
+                    updateNoteProgress();
+                    sel.removeAllRanges();
+                    showToast(zr.markerColor === 'gold' ? 'هایلایت طلایی ثبت شد' : 'هایلایت گُنگ ثبت شد');
+                }
             } else if (zr.zTool === 'mahak') {
                 zr.sessionStats.mahak++;
                 blk.mahak = true;
@@ -1435,16 +1447,6 @@ function handleEditTool(t) {
         $('zrHwBtn').onclick = () => { closeSheet(); zr.noteType = 'image'; renderReader(); };
         return;
     }
-
-    clearTimeout(_selectionApplyTimer);
-    cancelAnimationFrame(_selectionApplyRAF);
-    _selectionApplyTimer = null;
-    _selectionApplyRAF = null;
-    _armedSelectionRange = null;
-    _lastReaderSelectionRange = null;
-    _selectionToolPointerDown = false;
-    _selectionGestureActive = false;
-    updateEditToolButtons();
 }
 
 function openVinaSheet(ctx = {}) {
@@ -1469,14 +1471,30 @@ function openVinaSheet(ctx = {}) {
         <div id="vnReplySlot"></div>`);
     const send = async q => {
         if (!q.trim()) return;
-        $('vnReplySlot').innerHTML = `<div style="font-size:11.5px;color:var(--text-muted);">سها در حال بررسی...</div>`;
-        const reply = await askVinaService({ prompt: q, contextText: ctx.text || '', mode: zr.mode, imageDataUrl: ctx.cropUrl || null });
-        $('vnReplySlot').innerHTML = `<div class="vina-reply-box"><div>${esc(reply)}</div><button type="button" class="btn" id="vnPinBtn" style="height:34px;font-size:11px;align-self:flex-start;">سنجاق به جزوه</button></div>`;
-        $('vnPinBtn').onclick = async () => {
-            const target = zr.blocks.find(b => b.id === ctx.blockId) || zr.blocks[0];
-            if (target) { target.pins = target.pins || []; target.pins.push({ id: `pv_${Date.now()}`, title: 'یادداشت سها', body: reply }); await persistNote(); }
-            closeSheet(); renderReader(); showToast('روی جزوه سنجاق شد');
-        };
+        $('vnReplySlot').innerHTML = `<div class="vina-reply-box"><div id="vnStreamTxt" style="min-height:20px;"></div><button type="button" class="btn hidden" id="vnPinBtn" style="height:34px;font-size:11px;align-self:flex-start;">سنجاق به جزوه</button></div>`;
+        const txtEl = $('vnStreamTxt');
+        try {
+            const reply = await askVinaService({
+                prompt: q,
+                contextText: ctx.text || '',
+                mode: zr.mode,
+                imageDataUrl: ctx.cropUrl || null,
+                onChunk: partial => {
+                    if (txtEl) txtEl.textContent = partial;
+                }
+            });
+            const pinBtn = $('vnPinBtn');
+            if (pinBtn) {
+                pinBtn.classList.remove('hidden');
+                pinBtn.onclick = async () => {
+                    const target = zr.blocks.find(b => b.id === ctx.blockId) || zr.blocks[0];
+                    if (target) { target.pins = target.pins || []; target.pins.push({ id: `pv_${Date.now()}`, title: 'یادداشت سُها', body: reply }); await persistNote(); }
+                    closeSheet(); renderReader(); showToast('روی جزوه سنجاق شد');
+                };
+            }
+        } catch (err) {
+            if (txtEl) txtEl.textContent = err.message || 'خطا در ارتباط با سُها. دوباره تلاش کن.';
+        }
     };
     $('sheetPanel').querySelectorAll('[data-qp]').forEach(b => b.onclick = () => send(b.dataset.qp));
     $('vnSendBtn').onclick = () => send($('vnInp').value);

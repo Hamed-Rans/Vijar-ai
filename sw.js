@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vijar-offline-v2';
+const CACHE_NAME = 'vijar-offline-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',

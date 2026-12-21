@@ -1,5 +1,39 @@
 /* تب مستقل محک: نبض سبک‌شدن جزوه‌ها، صف AI، درس‌ها و جلسه مرور هوشمند */
 import { $, toFa, esc, showToast } from './utils.js';
+import { COURSES, NOTES } from './state.js';
+import { listMahakQueue } from './storage.js';
+
+function calcExamDays(course) {
+    const raw = course?.schedule?.examDate;
+    if (!raw) return null;
+    const parsed = new Date(`${raw}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) return null;
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const diff = Math.round((parsed.getTime() - todayStart) / 86400000);
+    return diff >= 0 ? diff : null;
+}
+
+function syncMahakFromAppState() {
+    const realCourses = COURSES.filter(c => !c.locked);
+    mData.courses = realCourses.map(c => {
+        const color = (!c.noColor && c.color) ? c.color : '#38bdf8';
+        return {
+            id: c.id,
+            name: c.name,
+            examDays: calcExamDays(c),
+            color,
+            soft: `${color}28`,
+            icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`
+        };
+    });
+    mData.notes = NOTES.map(n => ({
+        id: n.id,
+        courseId: n.courseId,
+        title: n.title,
+        kind: n.kind || (n.type === 'handwritten' ? 'دست‌نویس' : n.type === 'pdf' ? 'PDF' : 'متنی')
+    }));
+}
 
 function buildMahakData() {
     return {
@@ -477,6 +511,23 @@ function renderSession() {
 }
 
 export function renderMahak() {
+    syncMahakFromAppState();
+    listMahakQueue().then(items => {
+        if (!Array.isArray(items)) return;
+        items.forEach(it => {
+            if (!it?.id || mData.aiQueue.some(q => q.id === it.id)) return;
+            const n = NOTES.find(x => x.id === it.noteId);
+            mData.aiQueue.unshift({
+                id: it.id,
+                courseId: n?.courseId || 'all',
+                noteId: it.noteId || 'all',
+                rawText: it.text || 'برش تصویری از جزوه',
+                generatedQuestion: null,
+                generatedHighlight: null,
+                hint: null
+            });
+        });
+    }).catch(() => {});
     syncBadge();
     const root = $('mahakRoot');
     if (!root) return;
